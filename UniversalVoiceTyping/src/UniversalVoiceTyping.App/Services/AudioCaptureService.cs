@@ -8,8 +8,8 @@ namespace UniversalVoiceTyping.App.Services
     public sealed class AudioCaptureService
     {
         private readonly VoiceTypingEngineService _engine;
-        private NativeEngineInterop.UvtLevelCallback? _activeLevelDelegate;
-        private NativeEngineInterop.UvtErrorCallback? _activeErrorDelegate;
+        private readonly NativeEngineInterop.UvtLevelCallback _activeLevelDelegate;
+        private readonly NativeEngineInterop.UvtErrorCallback _activeErrorDelegate;
 
         public event Action<float>? InputLevelChanged;
         public event Action<int, string>? CaptureErrorOccurred;
@@ -17,6 +17,34 @@ namespace UniversalVoiceTyping.App.Services
         public AudioCaptureService(VoiceTypingEngineService engine)
         {
             _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+            _activeLevelDelegate = OnNativeLevel;
+            _activeErrorDelegate = OnNativeError;
+        }
+
+        private void OnNativeLevel(float level, IntPtr _)
+        {
+            try
+            {
+                float safeLevel = float.IsNaN(level) || float.IsInfinity(level) ? 0f : Math.Max(0f, Math.Min(1f, level));
+                InputLevelChanged?.Invoke(safeLevel);
+            }
+            catch
+            {
+                // Never allow a managed exception to propagate into native audio worker thread
+            }
+        }
+
+        private void OnNativeError(int code, IntPtr msgPtr, IntPtr _)
+        {
+            try
+            {
+                string msg = NativeEngineInterop.DecodeUtf8Ptr(msgPtr);
+                CaptureErrorOccurred?.Invoke(code, msg);
+            }
+            catch
+            {
+                // Never allow a managed exception to propagate into native audio worker thread
+            }
         }
 
         public IReadOnlyList<AudioInputDevice> GetMicrophones(out string errorMessage)
@@ -74,7 +102,6 @@ namespace UniversalVoiceTyping.App.Services
                 return false;
             }
 
-            PinCallbacks();
             byte[] errBuf = new byte[512];
             string? targetDevice = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
             int rc = lib.StartCapture(handle, targetDevice, _activeLevelDelegate, _activeErrorDelegate, IntPtr.Zero, errBuf, errBuf.Length);
@@ -106,7 +133,6 @@ namespace UniversalVoiceTyping.App.Services
                 return false;
             }
 
-            PinCallbacks();
             byte[] errBuf = new byte[512];
             string? targetDevice = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
             int rc = lib.StartMicMonitor(handle, targetDevice, _activeLevelDelegate, _activeErrorDelegate, IntPtr.Zero, errBuf, errBuf.Length);
@@ -132,17 +158,6 @@ namespace UniversalVoiceTyping.App.Services
                 lib.StopMicMonitor(handle);
             }
             InputLevelChanged?.Invoke(0f);
-        }
-
-        private void PinCallbacks()
-        {
-            // Keep delegates referenced on the instance to protect against GC during native callbacks
-            _activeLevelDelegate = (level, _) => InputLevelChanged?.Invoke(level);
-            _activeErrorDelegate = (code, msgPtr, _) =>
-            {
-                string msg = NativeEngineInterop.DecodeUtf8Ptr(msgPtr);
-                CaptureErrorOccurred?.Invoke(code, msg);
-            };
         }
     }
 }

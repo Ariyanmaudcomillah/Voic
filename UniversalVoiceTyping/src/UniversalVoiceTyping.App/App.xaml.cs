@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using UniversalVoiceTyping.App.FloatingWidget;
 using UniversalVoiceTyping.App.LanguageManager;
@@ -81,12 +82,32 @@ namespace UniversalVoiceTyping.App
 
             DispatcherUnhandledException += (_, args) =>
             {
+                LogCrash(args.Exception);
                 MessageBox.Show(
                     $"An unexpected error occurred:\n\n{args.Exception.Message}",
                     "Universal Voice Typing",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 args.Handled = true;
+            };
+
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            {
+                if (args.ExceptionObject is Exception ex)
+                {
+                    LogCrash(ex);
+                    MessageBox.Show(
+                        $"An unexpected background error occurred:\n\n{ex.Message}",
+                        "Universal Voice Typing",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            };
+
+            TaskScheduler.UnobservedTaskException += (_, args) =>
+            {
+                LogCrash(args.Exception);
+                args.SetObserved();
             };
 
             _settingsService = new SettingsService();
@@ -345,6 +366,24 @@ namespace UniversalVoiceTyping.App
             }
 
             Shutdown();
+        }
+
+        private static void LogCrash(Exception ex)
+        {
+            try
+            {
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "UniversalVoiceTyping");
+                Directory.CreateDirectory(dir);
+                string logPath = Path.Combine(dir, "crash.log");
+                string entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}{Environment.NewLine}----------------------------------------{Environment.NewLine}";
+                File.AppendAllText(logPath, entry);
+            }
+            catch
+            {
+                // Never throw while logging a crash
+            }
         }
     }
 }

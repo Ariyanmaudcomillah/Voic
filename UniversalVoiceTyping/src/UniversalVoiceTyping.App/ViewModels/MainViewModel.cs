@@ -163,22 +163,54 @@ namespace UniversalVoiceTyping.App.ViewModels
 
             _coordinator.StateChanged += (state, msg) =>
             {
-                Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
                 {
-                    DictationState = state;
-                    StatusMessage = msg;
-                    TrayStateRefreshRequested?.Invoke();
-                }));
+                    disp.BeginInvoke(new Action(() =>
+                    {
+                        DictationState = state;
+                        StatusMessage = msg;
+                        TrayStateRefreshRequested?.Invoke();
+                    }));
+                }
             };
 
             _coordinator.LastRecognizedTextChanged += text =>
             {
-                Application.Current?.Dispatcher.BeginInvoke(new Action(() => LastRecognizedText = text));
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
+                {
+                    disp.BeginInvoke(new Action(() => LastRecognizedText = text));
+                }
             };
 
             _audio.InputLevelChanged += lvl =>
             {
-                Application.Current?.Dispatcher.BeginInvoke(new Action(() => InputLevel = lvl));
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
+                {
+                    disp.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => InputLevel = lvl));
+                }
+            };
+
+            _audio.CaptureErrorOccurred += (_, msg) =>
+            {
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
+                {
+                    disp.BeginInvoke(new Action(() =>
+                    {
+                        if (IsMicTesting)
+                        {
+                            IsMicTesting = false;
+                            InputLevel = 0f;
+                        }
+                        if (!string.IsNullOrWhiteSpace(msg))
+                        {
+                            MicStatusMessage = msg;
+                        }
+                    }));
+                }
             };
 
             RefreshLanguageAndModelStates();

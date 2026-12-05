@@ -12,11 +12,18 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <exception>
 
 namespace uvt {
 
 #ifdef _WIN32
 namespace {
+
+struct RunningGuard {
+    std::atomic<bool>& flag;
+    explicit RunningGuard(std::atomic<bool>& f) : flag(f) {}
+    ~RunningGuard() { flag.store(false); }
+};
 
 struct ComScope {
     bool initialized = false;
@@ -49,13 +56,8 @@ struct ComPtr {
     explicit operator bool() const { return ptr != nullptr; }
 };
 
-std::string wide_to_utf8(const wchar_t* w) {
-    if (!w || !*w) return {};
-    int len = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
-    if (len <= 1) return {};
-    std::string out(static_cast<size_t>(len - 1), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w, -1, out.data(), len, nullptr, nullptr);
-    return out;
+inline float sanitize_sample(float v) {
+    return std::isfinite(v) ? v : 0.0f;
 }
 
 bool extract_mono_float(const uint8_t* data, UINT32 frames, const WAVEFORMATEX* fmt, std::vector<float>& out_mono) {
@@ -89,7 +91,7 @@ bool extract_mono_float(const uint8_t* data, UINT32 frames, const WAVEFORMATEX* 
         for (UINT32 i = 0; i < frames; ++i) {
             float sum = 0.0f;
             for (uint16_t c = 0; c < ch; ++c) {
-                sum += f[i * ch + c];
+                sum += sanitize_sample(f[i * ch + c]);
             }
             out_mono[i] = sum / static_cast<float>(ch);
         }
@@ -241,6 +243,15 @@ int32_t AudioCapture::start(
         return UVT_ERR_BUSY;
     }
 
+    // Reap any previously finished worker thread before reassigning worker_
+    if (worker_.joinable()) {
+        if (std::this_thread::get_id() == worker_.get_id()) {
+            error_out = "Audio capture cannot be restarted from inside the capture callback thread.";
+            return UVT_ERR_BUSY;
+        }
+        worker_.join();
+    }
+
     std::vector<UvtAudioDevice> devs;
     if (enumerate_devices(devs) != UVT_OK || devs.empty()) {
         error_out = "No active microphone device was found. Please connect a microphone and check Windows Privacy settings.";
@@ -264,10 +275,16 @@ int32_t AudioCapture::start(
     bool use_winmm = (preferred_backend == 2) || (dev_id.rfind(L"winmm:", 0) == 0);
 
     running_.store(true);
-    if (use_winmm) {
-        worker_ = std::thread(&AudioCapture::winmm_loop, this, dev_id, record_samples);
-    } else {
-        worker_ = std::thread(&AudioCapture::wasapi_loop, this, dev_id, record_samples);
+    try {
+        if (use_winmm) {
+            worker_ = std::thread(&AudioCapture::winmm_loop, this, dev_id, record_samples);
+        } else {
+            worker_ = std::thread(&AudioCapture::wasapi_loop, this, dev_id, record_samples);
+        }
+    } catch (const std::exception& ex) {
+        running_.store(false);
+        error_out = std::string("Failed to start audio capture thread: ") + ex.what();
+        return UVT_ERR_INTERNAL;
     }
 
     return UVT_OK;
@@ -276,7 +293,9 @@ int32_t AudioCapture::start(
 void AudioCapture::stop(std::vector<float>* out_pcm16k) {
     stop_requested_.store(true);
     if (worker_.joinable()) {
-        worker_.join();
+        if (std::this_thread::get_id() != worker_.get_id()) {
+            worker_.join();
+        }
     }
     running_.store(false);
 
@@ -296,19 +315,24 @@ void AudioCapture::cancel() {
 float AudioCapture::compute_rms(const float* samples, size_t count) {
     if (!samples || count == 0) return 0.0f;
     double sum_sq = 0.0;
+    size_t valid_count = 0;
     for (size_t i = 0; i < count; ++i) {
         double v = static_cast<double>(samples[i]);
+        if (!std::isfinite(v)) continue;
         sum_sq += v * v;
+        ++valid_count;
     }
-    float rms = static_cast<float>(std::sqrt(sum_sq / static_cast<double>(count)));
-    return std::min(1.0f, rms * 3.5f);
+    if (valid_count == 0) return 0.0f;
+    float rms = static_cast<float>(std::sqrt(sum_sq / static_cast<double>(valid_count)));
+    if (!std::isfinite(rms)) return 0.0f;
+    return std::min(1.0f, std::max(0.0f, rms * 3.5f));
 }
 
 void AudioCapture::push_pcm16k(const float* mono_samples, size_t count, uint32_t src_rate, bool record_samples) {
     if (!mono_samples || count == 0 || src_rate == 0) return;
 
     float rms = compute_rms(mono_samples, count);
-    if (level_cb_) {
+    if (level_cb_ && !stop_requested_.load()) {
         level_cb_(rms, user_data_);
     }
 
@@ -333,229 +357,298 @@ void AudioCapture::push_pcm16k(const float* mono_samples, size_t count, uint32_t
     while (resample_pos_ < static_cast<double>(count)) {
         if (pcm16k_buffer_.size() >= max_samples) break;
 
+        if (resample_pos_ < 0.0) {
+            resample_pos_ = 0.0;
+        }
         size_t idx0 = static_cast<size_t>(std::floor(resample_pos_));
+        if (idx0 >= count) break;
         double frac = resample_pos_ - static_cast<double>(idx0);
-        float s0 = (idx0 == 0 && resample_pos_ < 0.0) ? prev_sample_ : mono_samples[idx0];
+        float s0 = mono_samples[idx0];
         float s1 = (idx0 + 1 < count) ? mono_samples[idx0 + 1] : mono_samples[count - 1];
         float out = static_cast<float>(s0 + (s1 - s0) * frac);
         pcm16k_buffer_.push_back(out);
         resample_pos_ += step;
     }
     resample_pos_ -= static_cast<double>(count);
+    if (resample_pos_ < 0.0) resample_pos_ = 0.0;
     prev_sample_ = mono_samples[count - 1];
 }
 
 void AudioCapture::wasapi_loop(std::wstring device_id, bool record_samples) {
 #ifdef _WIN32
-    ComScope com;
-    ComPtr<IMMDeviceEnumerator> enumerator;
-    HRESULT hr = CoCreateInstance(
-        __uuidof(MMDeviceEnumerator),
-        nullptr,
-        CLSCTX_ALL,
-        __uuidof(IMMDeviceEnumerator),
-        reinterpret_cast<void**>(enumerator.put()));
+    RunningGuard guard(running_);
+    try {
+        ComScope com;
+        ComPtr<IMMDeviceEnumerator> enumerator;
+        HRESULT hr = CoCreateInstance(
+            __uuidof(MMDeviceEnumerator),
+            nullptr,
+            CLSCTX_ALL,
+            __uuidof(IMMDeviceEnumerator),
+            reinterpret_cast<void**>(enumerator.put()));
 
-    if (FAILED(hr) || !enumerator) {
-        winmm_loop(L"", record_samples);
-        return;
-    }
-
-    ComPtr<IMMDevice> device;
-    if (!device_id.empty()) {
-        hr = enumerator->GetDevice(device_id.c_str(), device.put());
-    }
-    if (FAILED(hr) || !device) {
-        hr = enumerator->GetDefaultAudioEndpoint(eCapture, eConsole, device.put());
-    }
-    if (FAILED(hr) || !device) {
-        if (error_cb_) {
-            error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Unable to open selected microphone device.", user_data_);
-        }
-        running_.store(false);
-        return;
-    }
-
-    ComPtr<IAudioClient> audio_client;
-    hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(audio_client.put()));
-    if (FAILED(hr) || !audio_client) {
-        winmm_loop(L"", record_samples);
-        return;
-    }
-
-    WAVEFORMATEX* mix_fmt = nullptr;
-    hr = audio_client->GetMixFormat(&mix_fmt);
-    if (FAILED(hr) || !mix_fmt) {
-        winmm_loop(L"", record_samples);
-        return;
-    }
-
-    const REFERENCE_TIME buffer_duration = 1000000; // 100 ms
-    hr = audio_client->Initialize(
-        AUDCLNT_SHAREMODE_SHARED,
-        0,
-        buffer_duration,
-        0,
-        mix_fmt,
-        nullptr);
-
-    if (FAILED(hr)) {
-        CoTaskMemFree(mix_fmt);
-        if (hr == E_ACCESSDENIED) {
-            if (error_cb_) {
-                error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Microphone access was denied by Windows Privacy settings or another exclusive app.", user_data_);
-            }
-            running_.store(false);
+        if (FAILED(hr) || !enumerator) {
+            winmm_loop(L"", record_samples);
             return;
         }
-        winmm_loop(L"", record_samples);
-        return;
-    }
 
-    ComPtr<IAudioCaptureClient> capture_client;
-    hr = audio_client->GetService(__uuidof(IAudioCaptureClient), reinterpret_cast<void**>(capture_client.put()));
-    if (FAILED(hr) || !capture_client) {
-        CoTaskMemFree(mix_fmt);
-        winmm_loop(L"", record_samples);
-        return;
-    }
-
-    hr = audio_client->Start();
-    if (FAILED(hr)) {
-        CoTaskMemFree(mix_fmt);
-        if (error_cb_) {
-            error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Failed to start microphone capture stream.", user_data_);
+        ComPtr<IMMDevice> device;
+        if (!device_id.empty()) {
+            hr = enumerator->GetDevice(device_id.c_str(), device.put());
         }
-        running_.store(false);
-        return;
-    }
-
-    std::vector<float> mono;
-    const uint32_t sample_rate = mix_fmt->nSamplesPerSec;
-
-    while (!stop_requested_.load()) {
-        Sleep(15);
-        UINT32 packet_len = 0;
-        hr = capture_client->GetNextPacketSize(&packet_len);
-        if (hr == AUDCLNT_E_DEVICE_INVALIDATED) {
-            if (error_cb_) {
-                error_cb_(UVT_ERR_MIC_UNPLUGGED, "Microphone was disconnected or invalidated during capture.", user_data_);
+        if (FAILED(hr) || !device) {
+            hr = enumerator->GetDefaultAudioEndpoint(eCapture, eConsole, device.put());
+        }
+        if (FAILED(hr) || !device) {
+            running_.store(false);
+            if (error_cb_ && !stop_requested_.load()) {
+                error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Unable to open selected microphone device.", user_data_);
             }
-            break;
+            return;
         }
 
-        while (SUCCEEDED(hr) && packet_len > 0) {
-            BYTE* data = nullptr;
-            UINT32 num_frames = 0;
-            DWORD flags = 0;
-            hr = capture_client->GetBuffer(&data, &num_frames, &flags, nullptr, nullptr);
-            if (hr == AUDCLNT_E_DEVICE_INVALIDATED) {
-                if (error_cb_) {
-                    error_cb_(UVT_ERR_MIC_UNPLUGGED, "Microphone was unplugged during recording.", user_data_);
+        ComPtr<IAudioClient> audio_client;
+        hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(audio_client.put()));
+        if (FAILED(hr) || !audio_client) {
+            winmm_loop(L"", record_samples);
+            return;
+        }
+
+        WAVEFORMATEX* mix_fmt = nullptr;
+        hr = audio_client->GetMixFormat(&mix_fmt);
+        if (FAILED(hr) || !mix_fmt) {
+            winmm_loop(L"", record_samples);
+            return;
+        }
+
+        const REFERENCE_TIME buffer_duration = 1000000; // 100 ms
+        hr = audio_client->Initialize(
+            AUDCLNT_SHAREMODE_SHARED,
+            0,
+            buffer_duration,
+            0,
+            mix_fmt,
+            nullptr);
+
+        if (FAILED(hr) && hr != E_ACCESSDENIED) {
+            // Retry with default engine buffer duration (0) for drivers rejecting 100ms
+            hr = audio_client->Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                0,
+                0,
+                0,
+                mix_fmt,
+                nullptr);
+        }
+
+        if (FAILED(hr)) {
+            CoTaskMemFree(mix_fmt);
+            if (hr == E_ACCESSDENIED) {
+                running_.store(false);
+                if (error_cb_ && !stop_requested_.load()) {
+                    error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Microphone access was denied by Windows Privacy settings or another exclusive app.", user_data_);
                 }
-                stop_requested_.store(true);
+                return;
+            }
+            winmm_loop(L"", record_samples);
+            return;
+        }
+
+        ComPtr<IAudioCaptureClient> capture_client;
+        hr = audio_client->GetService(__uuidof(IAudioCaptureClient), reinterpret_cast<void**>(capture_client.put()));
+        if (FAILED(hr) || !capture_client) {
+            CoTaskMemFree(mix_fmt);
+            winmm_loop(L"", record_samples);
+            return;
+        }
+
+        hr = audio_client->Start();
+        if (FAILED(hr)) {
+            CoTaskMemFree(mix_fmt);
+            running_.store(false);
+            if (error_cb_ && !stop_requested_.load()) {
+                error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Failed to start microphone capture stream.", user_data_);
+            }
+            return;
+        }
+
+        std::vector<float> mono;
+        const uint32_t sample_rate = mix_fmt->nSamplesPerSec;
+
+        while (!stop_requested_.load()) {
+            Sleep(15);
+            UINT32 packet_len = 0;
+            hr = capture_client->GetNextPacketSize(&packet_len);
+            if (hr == AUDCLNT_E_DEVICE_INVALIDATED) {
+                running_.store(false);
+                if (error_cb_ && !stop_requested_.load()) {
+                    error_cb_(UVT_ERR_MIC_UNPLUGGED, "Microphone was disconnected or invalidated during capture.", user_data_);
+                }
                 break;
             }
-            if (FAILED(hr)) break;
-
-            if (num_frames > 0) {
-                if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
-                    mono.assign(num_frames, 0.0f);
-                    push_pcm16k(mono.data(), mono.size(), sample_rate, record_samples);
-                } else if (extract_mono_float(data, num_frames, mix_fmt, mono)) {
-                    push_pcm16k(mono.data(), mono.size(), sample_rate, record_samples);
+            if (FAILED(hr)) {
+                running_.store(false);
+                if (error_cb_ && !stop_requested_.load()) {
+                    error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Audio capture stream stopped unexpectedly.", user_data_);
                 }
+                break;
             }
 
-            capture_client->ReleaseBuffer(num_frames);
-            hr = capture_client->GetNextPacketSize(&packet_len);
+            while (SUCCEEDED(hr) && packet_len > 0 && !stop_requested_.load()) {
+                BYTE* data = nullptr;
+                UINT32 num_frames = 0;
+                DWORD flags = 0;
+                hr = capture_client->GetBuffer(&data, &num_frames, &flags, nullptr, nullptr);
+                if (hr == AUDCLNT_E_DEVICE_INVALIDATED) {
+                    running_.store(false);
+                    if (error_cb_ && !stop_requested_.load()) {
+                        error_cb_(UVT_ERR_MIC_UNPLUGGED, "Microphone was unplugged during recording.", user_data_);
+                    }
+                    stop_requested_.store(true);
+                    break;
+                }
+                if (hr == AUDCLNT_S_BUFFER_EMPTY || FAILED(hr)) {
+                    break;
+                }
+
+                if (num_frames > 0) {
+                    if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
+                        mono.assign(num_frames, 0.0f);
+                        push_pcm16k(mono.data(), mono.size(), sample_rate, record_samples);
+                    } else if (extract_mono_float(data, num_frames, mix_fmt, mono)) {
+                        push_pcm16k(mono.data(), mono.size(), sample_rate, record_samples);
+                    }
+                }
+
+                capture_client->ReleaseBuffer(num_frames);
+                hr = capture_client->GetNextPacketSize(&packet_len);
+            }
+        }
+
+        audio_client->Stop();
+        CoTaskMemFree(mix_fmt);
+    } catch (const std::exception& ex) {
+        running_.store(false);
+        if (error_cb_ && !stop_requested_.load()) {
+            error_cb_(UVT_ERR_INTERNAL, ex.what(), user_data_);
+        }
+    } catch (...) {
+        running_.store(false);
+        if (error_cb_ && !stop_requested_.load()) {
+            error_cb_(UVT_ERR_INTERNAL, "Unexpected native error during audio capture.", user_data_);
         }
     }
-
-    audio_client->Stop();
-    CoTaskMemFree(mix_fmt);
-#endif
+#else
+    (void)device_id;
+    (void)record_samples;
     running_.store(false);
+#endif
 }
 
 void AudioCapture::winmm_loop(std::wstring device_id, bool record_samples) {
 #ifdef _WIN32
-    UINT dev_idx = WAVE_MAPPER;
-    if (device_id.rfind(L"winmm:", 0) == 0) {
-        dev_idx = static_cast<UINT>(_wtoi(device_id.c_str() + 6));
-    }
-
-    WAVEFORMATEX fmt{};
-    fmt.wFormatTag = WAVE_FORMAT_PCM;
-    fmt.nChannels = 1;
-    fmt.nSamplesPerSec = 16000;
-    fmt.wBitsPerSample = 16;
-    fmt.nBlockAlign = 2;
-    fmt.nAvgBytesPerSec = 32000;
-
-    HANDLE event_handle = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    HWAVEIN hwi = nullptr;
-    MMRESULT res = waveInOpen(
-        &hwi,
-        dev_idx,
-        &fmt,
-        reinterpret_cast<DWORD_PTR>(event_handle),
-        0,
-        CALLBACK_EVENT);
-
-    if (res != MMSYSERR_NOERROR || !hwi) {
-        if (event_handle) CloseHandle(event_handle);
-        if (error_cb_) {
-            error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Unable to open microphone via WASAPI or WinMM fallback.", user_data_);
+    RunningGuard guard(running_);
+    try {
+        UINT dev_idx = WAVE_MAPPER;
+        if (device_id.rfind(L"winmm:", 0) == 0) {
+            dev_idx = static_cast<UINT>(_wtoi(device_id.c_str() + 6));
         }
-        running_.store(false);
-        return;
-    }
 
-    constexpr int kNumBufs = 4;
-    constexpr int kSamplesPerBuf = 800; // 50 ms at 16 kHz
-    std::vector<std::vector<int16_t>> raw_bufs(kNumBufs, std::vector<int16_t>(kSamplesPerBuf));
-    WAVEHDR headers[kNumBufs]{};
+        HANDLE event_handle = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        HWAVEIN hwi = nullptr;
+        uint32_t sample_rate = 16000;
+        const uint32_t candidate_rates[] = { 16000, 48000, 44100 };
 
-    for (int i = 0; i < kNumBufs; ++i) {
-        headers[i].lpData = reinterpret_cast<LPSTR>(raw_bufs[i].data());
-        headers[i].dwBufferLength = kSamplesPerBuf * sizeof(int16_t);
-        waveInPrepareHeader(hwi, &headers[i], sizeof(WAVEHDR));
-        waveInAddBuffer(hwi, &headers[i], sizeof(WAVEHDR));
-    }
+        for (uint32_t rate : candidate_rates) {
+            WAVEFORMATEX fmt{};
+            fmt.wFormatTag = WAVE_FORMAT_PCM;
+            fmt.nChannels = 1;
+            fmt.nSamplesPerSec = rate;
+            fmt.wBitsPerSample = 16;
+            fmt.nBlockAlign = 2;
+            fmt.nAvgBytesPerSec = rate * 2;
 
-    waveInStart(hwi);
-    std::vector<float> floats(kSamplesPerBuf);
+            MMRESULT res = waveInOpen(
+                &hwi,
+                dev_idx,
+                &fmt,
+                reinterpret_cast<DWORD_PTR>(event_handle),
+                0,
+                CALLBACK_EVENT);
+            if (res == MMSYSERR_NOERROR && hwi) {
+                sample_rate = rate;
+                break;
+            }
+            hwi = nullptr;
+        }
 
-    while (!stop_requested_.load()) {
-        WaitForSingleObject(event_handle, 50);
+        if (!hwi) {
+            if (event_handle) CloseHandle(event_handle);
+            running_.store(false);
+            if (error_cb_ && !stop_requested_.load()) {
+                error_cb_(UVT_ERR_MIC_UNAVAILABLE, "Unable to open microphone via WASAPI or WinMM fallback.", user_data_);
+            }
+            return;
+        }
+
+        constexpr int kNumBufs = 4;
+        const int samples_per_buf = static_cast<int>(sample_rate / 20); // ~50 ms
+        std::vector<std::vector<int16_t>> raw_bufs(kNumBufs, std::vector<int16_t>(samples_per_buf));
+        WAVEHDR headers[kNumBufs]{};
+
         for (int i = 0; i < kNumBufs; ++i) {
-            if (headers[i].dwFlags & WHDR_DONE) {
-                size_t count = headers[i].dwBytesRecorded / sizeof(int16_t);
-                if (count > 0) {
-                    floats.resize(count);
-                    for (size_t s = 0; s < count; ++s) {
-                        floats[s] = static_cast<float>(raw_bufs[i][s]) / 32768.0f;
+            headers[i].lpData = reinterpret_cast<LPSTR>(raw_bufs[i].data());
+            headers[i].dwBufferLength = static_cast<DWORD>(samples_per_buf * sizeof(int16_t));
+            waveInPrepareHeader(hwi, &headers[i], sizeof(WAVEHDR));
+            waveInAddBuffer(hwi, &headers[i], sizeof(WAVEHDR));
+        }
+
+        waveInStart(hwi);
+        std::vector<float> floats(samples_per_buf);
+
+        while (!stop_requested_.load()) {
+            WaitForSingleObject(event_handle, 50);
+            for (int i = 0; i < kNumBufs; ++i) {
+                if (headers[i].dwFlags & WHDR_DONE) {
+                    size_t count = headers[i].dwBytesRecorded / sizeof(int16_t);
+                    if (count > 0) {
+                        floats.resize(count);
+                        for (size_t s = 0; s < count; ++s) {
+                            floats[s] = static_cast<float>(raw_bufs[i][s]) / 32768.0f;
+                        }
+                        push_pcm16k(floats.data(), count, sample_rate, record_samples);
                     }
-                    push_pcm16k(floats.data(), count, 16000, record_samples);
-                }
-                if (!stop_requested_.load()) {
-                    headers[i].dwBytesRecorded = 0;
-                    waveInAddBuffer(hwi, &headers[i], sizeof(WAVEHDR));
+                    if (!stop_requested_.load()) {
+                        headers[i].dwBytesRecorded = 0;
+                        waveInAddBuffer(hwi, &headers[i], sizeof(WAVEHDR));
+                    }
                 }
             }
         }
-    }
 
-    waveInStop(hwi);
-    waveInReset(hwi);
-    for (int i = 0; i < kNumBufs; ++i) {
-        waveInUnprepareHeader(hwi, &headers[i], sizeof(WAVEHDR));
+        waveInStop(hwi);
+        waveInReset(hwi);
+        for (int i = 0; i < kNumBufs; ++i) {
+            waveInUnprepareHeader(hwi, &headers[i], sizeof(WAVEHDR));
+        }
+        waveInClose(hwi);
+        if (event_handle) CloseHandle(event_handle);
+    } catch (const std::exception& ex) {
+        running_.store(false);
+        if (error_cb_ && !stop_requested_.load()) {
+            error_cb_(UVT_ERR_INTERNAL, ex.what(), user_data_);
+        }
+    } catch (...) {
+        running_.store(false);
+        if (error_cb_ && !stop_requested_.load()) {
+            error_cb_(UVT_ERR_INTERNAL, "Unexpected native error during WinMM audio capture.", user_data_);
+        }
     }
-    waveInClose(hwi);
-    if (event_handle) CloseHandle(event_handle);
-#endif
+#else
+    (void)device_id;
+    (void)record_samples;
     running_.store(false);
+#endif
 }
 
 } // namespace uvt

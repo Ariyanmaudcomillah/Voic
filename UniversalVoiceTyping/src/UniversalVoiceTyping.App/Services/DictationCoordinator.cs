@@ -170,10 +170,23 @@ namespace UniversalVoiceTyping.App.Services
 
         private void OnCaptureErrorOccurred(int errorCode, string message)
         {
-            _engine.CancelCapture();
-            SetState(DictationState.Error, string.IsNullOrWhiteSpace(message)
+            string displayMsg = string.IsNullOrWhiteSpace(message)
                 ? $"Microphone error (code {errorCode})."
-                : message);
+                : message;
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null && !dispatcher.HasShutdownStarted)
+            {
+                dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _engine.CancelCapture();
+                    SetState(DictationState.Error, displayMsg);
+                }));
+            }
+            else
+            {
+                SetState(DictationState.Error, displayMsg);
+            }
         }
 
         private void SetState(DictationState state, string message)
