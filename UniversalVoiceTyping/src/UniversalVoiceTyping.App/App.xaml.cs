@@ -17,6 +17,8 @@ namespace UniversalVoiceTyping.App
     public partial class App : Application
     {
         private Mutex? _singleInstanceMutex;
+        private EventWaitHandle? _activateWindowEvent;
+        private Thread? _activationListenerThread;
         private SettingsService? _settingsService;
         private ModelManagerService? _modelManager;
         private VoiceTypingEngineService? _engineService;
@@ -29,24 +31,42 @@ namespace UniversalVoiceTyping.App
         private FloatingMicWidget? _floatingWidget;
         private MainViewModel? _mainViewModel;
         private MainWindow? _mainWindow;
-        private bool _isExiting;
+        private WelcomeWindow? _activeWelcomeWindow;
+        private volatile bool _isExiting;
+
+        private const string SingleInstanceMutexName = "Local\\UniversalVoiceTyping_SingleInstance_Mutex";
+        private const string ActivateEventName = "Local\\UniversalVoiceTyping_ActivateWindow_Event";
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
 
-            // Prevent accidental duplicate instances
-            _singleInstanceMutex = new Mutex(true, "Local\\UniversalVoiceTyping_SingleInstance_Mutex", out bool createdNew);
+            // Single-instance check: if already running, bring the existing window to the foreground
+            _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out bool createdNew);
             if (!createdNew)
             {
-                MessageBox.Show(
-                    "Universal Voice Typing is already running in the System Tray.",
-                    "Universal Voice Typing",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                try
+                {
+                    using (var existingEvent = EventWaitHandle.OpenExisting(ActivateEventName))
+                    {
+                        existingEvent.Set();
+                    }
+                }
+                catch
+                {
+                    // Ignore if existing instance is currently shutting down
+                }
                 Shutdown();
                 return;
             }
+
+            _activateWindowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+            _activationListenerThread = new Thread(ListenForSecondInstanceActivation)
+            {
+                IsBackground = true,
+                Name = "UVT-ActivationListener"
+            };
+            _activationListenerThread.Start();
 
             // Enable TLS 1.2 explicitly for Windows 7 / 8 / 8.1 Schannel HTTPS model downloads
             try
@@ -171,6 +191,51 @@ namespace UniversalVoiceTyping.App
             }
         }
 
+        private void ListenForSecondInstanceActivation()
+        {
+            while (!_isExiting && _activateWindowEvent != null)
+            {
+                try
+                {
+                    if (!_activateWindowEvent.WaitOne()) continue;
+                    if (_isExiting) break;
+
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (_isExiting) return;
+                        if (_activeWelcomeWindow != null && _activeWelcomeWindow.IsVisible)
+                        {
+                            BringWindowToFront(_activeWelcomeWindow);
+                        }
+                        else
+                        {
+                            ShowMainWindow("Home");
+                        }
+                    }));
+                }
+                catch
+                {
+                    if (_isExiting) break;
+                }
+            }
+        }
+
+        private static void BringWindowToFront(Window win)
+        {
+            if (!win.IsVisible)
+            {
+                win.Show();
+            }
+            if (win.WindowState == WindowState.Minimized)
+            {
+                win.WindowState = WindowState.Normal;
+            }
+            win.Topmost = true;
+            win.Activate();
+            win.Topmost = false;
+            win.Focus();
+        }
+
         private void InitializeFloatingWidget(AppSettings settings)
         {
             _floatingWidget = new FloatingMicWidget();
@@ -202,9 +267,19 @@ namespace UniversalVoiceTyping.App
 
         private void ShowWelcomeWindow(bool isFirstLaunch)
         {
+            if (_activeWelcomeWindow != null && _activeWelcomeWindow.IsVisible)
+            {
+                BringWindowToFront(_activeWelcomeWindow);
+                return;
+            }
+
+            bool continued = false;
             var welcome = new WelcomeWindow();
+            _activeWelcomeWindow = welcome;
+
             welcome.ContinueRequested += () =>
             {
+                continued = true;
                 if (isFirstLaunch && _mainViewModel != null && _settingsService != null)
                 {
                     _mainViewModel.CurrentSettings.HasCompletedFirstLaunch = true;
@@ -213,23 +288,28 @@ namespace UniversalVoiceTyping.App
                 welcome.Close();
                 ShowMainWindow("Home");
             };
+
+            welcome.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_activeWelcomeWindow, welcome))
+                {
+                    _activeWelcomeWindow = null;
+                }
+                if (isFirstLaunch && !continued && !_isExiting)
+                {
+                    ExitApplication();
+                }
+            };
+
             welcome.Show();
-            welcome.Activate();
+            BringWindowToFront(welcome);
         }
 
         private void ShowMainWindow(string page)
         {
             if (_mainWindow == null || _mainViewModel == null) return;
             _mainViewModel.ActivePage = page;
-            if (!_mainWindow.IsVisible)
-            {
-                _mainWindow.Show();
-            }
-            if (_mainWindow.WindowState == WindowState.Minimized)
-            {
-                _mainWindow.WindowState = WindowState.Normal;
-            }
-            _mainWindow.Activate();
+            BringWindowToFront(_mainWindow);
         }
 
         public void ExitApplication()
@@ -242,6 +322,17 @@ namespace UniversalVoiceTyping.App
             _trayService?.Dispose();
             _floatingWidget?.Close();
             _engineService?.Dispose();
+
+            try
+            {
+                _activateWindowEvent?.Set();
+                _activateWindowEvent?.Dispose();
+                _activateWindowEvent = null;
+            }
+            catch
+            {
+                // Safe cleanup
+            }
 
             try
             {

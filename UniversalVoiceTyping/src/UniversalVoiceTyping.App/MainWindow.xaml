@@ -4,13 +4,13 @@
         xmlns:views="clr-namespace:UniversalVoiceTyping.App.Views"
         Title="Universal Voice Typing"
         Width="980"
-        Height="640"
-        MinWidth="860"
+        Height="660"
+        MinWidth="780"
         MinHeight="560"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="None"
-        AllowsTransparency="True"
-        Background="Transparent"
+        WindowStyle="SingleBorderWindow"
+        ResizeMode="CanResize"
+        Background="{StaticResource WindowBgBrush}"
         Icon="pack://application:,,,/Assets/Icons/app-icon.ico">
     <Window.Resources>
         <Style x:Key="NavButtonStyle" TargetType="RadioButton">
@@ -44,9 +44,8 @@
             </Setter>
         </Style>
 
-        <Style x:Key="TitleBarIconBtn" TargetType="Button">
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="28"/>
+        <Style x:Key="HeaderActionBtn" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground" Value="#2C4467"/>
@@ -55,7 +54,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -69,168 +68,151 @@
         </Style>
     </Window.Resources>
 
-    <Border Margin="10"
-            CornerRadius="16"
-            Background="{StaticResource WindowBgBrush}"
-            BorderBrush="#C9DCF6"
-            BorderThickness="1.2">
-        <Border.Effect>
-            <DropShadowEffect Color="#103670" Opacity="0.18" BlurRadius="22" ShadowDepth="4"/>
-        </Border.Effect>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="68"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-
-            <!-- Top Header Bar -->
-            <Border Grid.Row="0"
-                    Background="White"
-                    CornerRadius="16,16,0,0"
-                    BorderBrush="#E2ECF9"
-                    BorderThickness="0,0,0,1"
-                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                <Grid Margin="18,0,14,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="pack://application:,,,/Assets/Images/app-logo.png"
-                               Width="42" Height="42"
-                               RenderOptions.BitmapScalingMode="HighQuality"/>
-                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Universal Voice Typing"
-                                       FontSize="19"
-                                       FontWeight="Bold"
-                                       Foreground="#0C2244"/>
-                            <TextBlock Text="Speak • Type • Everywhere"
-                                       FontSize="11.5"
-                                       FontWeight="Medium"
-                                       Foreground="#2557A7"/>
-                        </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource TitleBarIconBtn}"
-                                Width="Auto" Padding="10,0"
-                                Command="{Binding NavigateCommand}" CommandParameter="Settings"
-                                ToolTip="Open Settings">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="⚙" FontSize="13" Margin="0,0,5,0" Foreground="#2557A7"/>
-                                <TextBlock Text="Settings" FontSize="12.5" FontWeight="SemiBold"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource TitleBarIconBtn}"
-                                Width="Auto" Padding="10,0" Margin="4,0,12,0"
-                                Command="{Binding NavigateCommand}" CommandParameter="About"
-                                ToolTip="About Application &amp; Developer">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="ⓘ" FontSize="13" Margin="0,0,5,0" Foreground="#2557A7"/>
-                                <TextBlock Text="About" FontSize="12.5" FontWeight="SemiBold"/>
-                            </StackPanel>
-                        </Button>
-
-                        <Button Style="{StaticResource TitleBarIconBtn}" Content="—" Click="MinimizeBtn_Click" ToolTip="Minimize"/>
-                        <Button Style="{StaticResource TitleBarIconBtn}" Content="☐" Click="MaximizeBtn_Click" ToolTip="Maximize / Restore"/>
-                        <Button Style="{StaticResource TitleBarIconBtn}" Content="✕" Click="CloseBtn_Click" ToolTip="Close / Minimize to Tray"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- Body: Left Navigation Sidebar + Page Host -->
-            <Grid Grid.Row="1">
+        <!-- Top App Header Bar (Native Windows Title Bar above handles Minimize/Maximize/Close/Snap/Resize) -->
+        <Border Grid.Row="0"
+                Background="White"
+                BorderBrush="#E2ECF9"
+                BorderThickness="0,0,0,1">
+            <Grid Margin="18,0,16,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="200"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Left Sidebar -->
-                <Border Grid.Column="0"
-                        Background="{StaticResource SidebarBgBrush}"
-                        CornerRadius="0,0,0,16"
-                        BorderBrush="#DDE9F8"
-                        BorderThickness="0,0,1,0">
-                    <DockPanel LastChildFill="False" Margin="0,12,0,12">
-                        <StackPanel DockPanel.Dock="Top">
-                            <RadioButton Style="{StaticResource NavButtonStyle}"
-                                         GroupName="MainNav"
-                                         IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Home}"
-                                         Command="{Binding NavigateCommand}" CommandParameter="Home">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="🏠" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Home"/>
-                                </StackPanel>
-                            </RadioButton>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/Images/app-logo.png"
+                           Width="40" Height="40"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Universal Voice Typing"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="#0C2244"/>
+                        <TextBlock Text="Speak • Type • Everywhere"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="#2557A7"/>
+                    </StackPanel>
+                </StackPanel>
 
-                            <RadioButton Style="{StaticResource NavButtonStyle}"
-                                         GroupName="MainNav"
-                                         IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=LanguageManager}"
-                                         Command="{Binding NavigateCommand}" CommandParameter="LanguageManager">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="🌐" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Language Manager"/>
-                                </StackPanel>
-                            </RadioButton>
-
-                            <RadioButton Style="{StaticResource NavButtonStyle}"
-                                         GroupName="MainNav"
-                                         IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Settings}"
-                                         Command="{Binding NavigateCommand}" CommandParameter="Settings">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="⚙" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Settings"/>
-                                </StackPanel>
-                            </RadioButton>
-
-                            <RadioButton Style="{StaticResource NavButtonStyle}"
-                                         GroupName="MainNav"
-                                         IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Hotkeys}"
-                                         Command="{Binding NavigateCommand}" CommandParameter="Hotkeys">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="⌨" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Hotkeys"/>
-                                </StackPanel>
-                            </RadioButton>
-
-                            <RadioButton Style="{StaticResource NavButtonStyle}"
-                                         GroupName="MainNav"
-                                         IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=About}"
-                                         Command="{Binding NavigateCommand}" CommandParameter="About">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="ℹ" Margin="0,0,10,0"/>
-                                    <TextBlock Text="About"/>
-                                </StackPanel>
-                            </RadioButton>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource HeaderActionBtn}"
+                            Padding="10,0"
+                            Command="{Binding NavigateCommand}" CommandParameter="Settings"
+                            ToolTip="Open Settings">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⚙" FontSize="13" Margin="0,0,5,0" Foreground="#2557A7"/>
+                            <TextBlock Text="Settings" FontSize="12.5" FontWeight="SemiBold"/>
                         </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource HeaderActionBtn}"
+                            Padding="10,0" Margin="6,0,0,0"
+                            Command="{Binding NavigateCommand}" CommandParameter="About"
+                            ToolTip="About Application &amp; Developer">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="ⓘ" FontSize="13" Margin="0,0,5,0" Foreground="#2557A7"/>
+                            <TextBlock Text="About" FontSize="12.5" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
 
-                        <Border DockPanel.Dock="Bottom" Padding="14,6">
-                            <StackPanel>
-                                <TextBlock Text="100% Offline Recognition"
-                                           FontSize="10.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="#1F56A3"/>
-                                <TextBlock Text="{Binding CopyrightNotice}"
-                                           FontSize="9.5"
-                                           Foreground="#5C7496"
-                                           TextWrapping="Wrap"
-                                           Margin="0,4,0,0"/>
+        <!-- Body: Left Navigation Sidebar + Page Host -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Sidebar -->
+            <Border Grid.Column="0"
+                    Background="{StaticResource SidebarBgBrush}"
+                    BorderBrush="#DDE9F8"
+                    BorderThickness="0,0,1,0">
+                <DockPanel LastChildFill="False" Margin="0,12,0,12">
+                    <StackPanel DockPanel.Dock="Top">
+                        <RadioButton Style="{StaticResource NavButtonStyle}"
+                                     GroupName="MainNav"
+                                     IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Home}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Home">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🏠" Margin="0,0,10,0"/>
+                                <TextBlock Text="Home"/>
                             </StackPanel>
-                        </Border>
-                    </DockPanel>
-                </Border>
+                        </RadioButton>
 
-                <!-- Active Page Views -->
-                <Grid Grid.Column="1" Margin="18,16,18,16">
-                    <views:HomeView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Home}"/>
-                    <views:LanguageManagerView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=LanguageManager}"/>
-                    <views:SettingsView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Settings}"/>
-                    <views:HotkeysView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Hotkeys}"/>
-                    <views:AboutView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=About}"/>
-                </Grid>
+                        <RadioButton Style="{StaticResource NavButtonStyle}"
+                                     GroupName="MainNav"
+                                     IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=LanguageManager}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="LanguageManager">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🌐" Margin="0,0,10,0"/>
+                                <TextBlock Text="Language Manager"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton Style="{StaticResource NavButtonStyle}"
+                                     GroupName="MainNav"
+                                     IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Settings}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Settings">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚙" Margin="0,0,10,0"/>
+                                <TextBlock Text="Settings"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton Style="{StaticResource NavButtonStyle}"
+                                     GroupName="MainNav"
+                                     IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Hotkeys}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Hotkeys">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⌨" Margin="0,0,10,0"/>
+                                <TextBlock Text="Hotkeys"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton Style="{StaticResource NavButtonStyle}"
+                                     GroupName="MainNav"
+                                     IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=About}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="About">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="ℹ" Margin="0,0,10,0"/>
+                                <TextBlock Text="About"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+
+                    <Border DockPanel.Dock="Bottom" Padding="14,6">
+                        <StackPanel>
+                            <TextBlock Text="100% Offline Recognition"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="#1F56A3"/>
+                            <TextBlock Text="{Binding CopyrightNotice}"
+                                       FontSize="9.5"
+                                       Foreground="#5C7496"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </DockPanel>
+            </Border>
+
+            <!-- Active Page Views -->
+            <Grid Grid.Column="1" Margin="18,16,18,16">
+                <views:HomeView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Home}"/>
+                <views:LanguageManagerView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=LanguageManager}"/>
+                <views:SettingsView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Settings}"/>
+                <views:HotkeysView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Hotkeys}"/>
+                <views:AboutView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=About}"/>
             </Grid>
         </Grid>
-    </Border>
+    </Grid>
 </Window>

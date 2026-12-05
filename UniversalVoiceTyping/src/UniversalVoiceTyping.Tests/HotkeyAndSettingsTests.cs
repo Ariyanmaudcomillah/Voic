@@ -34,6 +34,10 @@ namespace UniversalVoiceTyping.Tests
             try
             {
                 var svc = new SettingsService(tempFile);
+                var freshDefaults = svc.Load();
+                Assert.IsFalse(freshDefaults.MinimizeToTray);
+                Assert.IsFalse(freshDefaults.HasCompletedFirstLaunch);
+
                 var s = new AppSettings
                 {
                     HasCompletedFirstLaunch = true,

@@ -19,6 +19,9 @@ AppVersion={#MyAppVersion}
 AppVerName=Universal Voice Typing {#MyAppVersion}
 AppPublisher=Maulana Mahmudul Hasan Arman
 AppPublisherURL=https://github.com/
+AppMutex=Local\UniversalVoiceTyping_SingleInstance_Mutex
+CloseApplications=yes
+RestartApplications=no
 DefaultDirName={localappdata}\Programs\UniversalVoiceTyping
 DefaultGroupName=Universal Voice Typing
 AllowNoIcons=yes
@@ -31,6 +34,7 @@ ArchitecturesInstallIn64BitMode=x64
 #endif
 SetupIconFile=..\src\UniversalVoiceTyping.App\Assets\Icons\app-icon.ico
 UninstallDisplayIcon={app}\UniversalVoiceTyping.exe
+UninstallDisplayName=Universal Voice Typing
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -50,6 +54,10 @@ Source: "{#MySourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 Name: "{group}\Universal Voice Typing"; Filename: "{app}\UniversalVoiceTyping.exe"
 Name: "{group}\{cm:UninstallProgram,Universal Voice Typing}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Universal Voice Typing"; Filename: "{app}\UniversalVoiceTyping.exe"; Tasks: desktopicon
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\UniversalVoiceTyping"
+Type: filesandordirs; Name: "{app}"
 
 [Run]
 Filename: "{app}\UniversalVoiceTyping.exe"; Description: "{cm:LaunchProgram,Universal Voice Typing}"; Flags: nowait postinstall skipifsilent
@@ -81,5 +89,22 @@ begin
     begin
       Result := False;
     end;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+  Cleaned: Boolean;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM UniversalVoiceTyping.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Cleaned := RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'UniversalVoiceTyping');
+    Cleaned := DelTree(ExpandConstant('{localappdata}\UniversalVoiceTyping'), True, True, True);
+    Cleaned := DelTree(ExpandConstant('{app}'), True, True, True);
   end;
 end;

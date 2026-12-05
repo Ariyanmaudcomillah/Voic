@@ -1,8 +1,6 @@
 using System;
 using System.Windows;
-using System.Windows.Interop;
 using UniversalVoiceTyping.App.Resources;
-using UniversalVoiceTyping.App.Services;
 
 namespace UniversalVoiceTyping.App.Views
 {
@@ -19,12 +17,6 @@ namespace UniversalVoiceTyping.App.Views
             DescriptionBlock.Text = Strings.WelcomeDescription;
             DeveloperBlock.Text = Strings.WelcomeDevelopedBy;
             ContinueBtn.Content = Strings.WelcomeContinueButton;
-        }
-
-        protected override void OnSourceInitialized(EventArgs e)
-        {
-            base.OnSourceInitialized(e);
-            OsVersionHelper.TryEnableWindows11RoundedCorners(new WindowInteropHelper(this).Handle);
         }
 
         private void ContinueBtn_Click(object sender, RoutedEventArgs e)

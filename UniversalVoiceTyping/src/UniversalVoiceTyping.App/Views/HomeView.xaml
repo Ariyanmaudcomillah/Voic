@@ -250,52 +250,52 @@
 
         <!-- Bottom 4 Feature Cards -->
         <UniformGrid Grid.Row="2" Columns="4" Margin="0,6,0,0">
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,8,0" Padding="12,11">
-                <StackPanel Orientation="Horizontal">
-                    <Border Width="34" Height="34" CornerRadius="17" Background="#E9F2FF" Margin="0,0,10,0">
-                        <TextBlock Text="⚡" FontSize="16" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,8,0" Padding="10,10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="⚡" FontSize="15" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Works Offline" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
-                        <TextBlock Text="No Internet Needed" FontSize="10.5" Foreground="#4E688D"/>
+                        <TextBlock Text="Works Offline" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="No Internet Needed" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="12,11">
-                <StackPanel Orientation="Horizontal">
-                    <Border Width="34" Height="34" CornerRadius="17" Background="#E9F2FF" Margin="0,0,10,0">
-                        <TextBlock Text="🪶" FontSize="16" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="10,10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="🪶" FontSize="15" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Lightweight" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
-                        <TextBlock Text="Low Resource" FontSize="10.5" Foreground="#4E688D"/>
+                        <TextBlock Text="Lightweight" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="Low Resource" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="12,11">
-                <StackPanel Orientation="Horizontal">
-                    <Border Width="34" Height="34" CornerRadius="17" Background="#E8F7EE" Margin="0,0,10,0">
-                        <TextBlock Text="🛡" FontSize="16" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="10,10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E8F7EE" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="🛡" FontSize="15" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Privacy First" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
-                        <TextBlock Text="Your Data is Safe" FontSize="10.5" Foreground="#4E688D"/>
+                        <TextBlock Text="Privacy First" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="Your Data is Safe" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="8,0,0,0" Padding="12,11">
-                <StackPanel Orientation="Horizontal">
-                    <Border Width="34" Height="34" CornerRadius="17" Background="#E9F2FF" Margin="0,0,10,0">
-                        <TextBlock Text="∞" FontSize="18" FontWeight="Bold" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="8,0,0,0" Padding="10,10">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="∞" FontSize="17" FontWeight="Bold" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="One-Time Download" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
-                        <TextBlock Text="Use Forever" FontSize="10.5" Foreground="#4E688D"/>
+                        <TextBlock Text="One-Time Download" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="Use Forever" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
-                </StackPanel>
+                </DockPanel>
             </Border>
         </UniformGrid>
     </Grid>

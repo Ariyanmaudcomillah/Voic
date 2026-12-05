@@ -27,7 +27,7 @@ namespace UniversalVoiceTyping.App.Settings
         public bool StartWithWindows { get; set; }
 
         [DataMember]
-        public bool MinimizeToTray { get; set; } = true;
+        public bool MinimizeToTray { get; set; } = false;
 
         [DataMember]
         public bool ShowFloatingWidget { get; set; } = true;

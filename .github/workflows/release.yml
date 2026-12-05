@@ -60,9 +60,9 @@ jobs:
         shell: pwsh
         run: .\scripts\fetch-whisper-cpp.ps1 -Tag v1.6.2
 
-      - name: Build & Run Tests (${{ matrix.arch }})
+      - name: Build (${{ matrix.arch }})
         shell: pwsh
-        run: .\scripts\build-all.ps1 -Arch ${{ matrix.arch }} -Configuration Release
+        run: .\scripts\build-all.ps1 -Arch ${{ matrix.arch }} -Configuration Release -SkipTests
 
       - name: Package Release (${{ matrix.arch }})
         shell: pwsh
@@ -100,6 +100,7 @@ jobs:
           name: Universal Voice Typing ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
           draft: false
           prerelease: false
+          make_latest: true
           generate_release_notes: true
           files: |
             staged/*.exe

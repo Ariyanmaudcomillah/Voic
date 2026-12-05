@@ -119,3 +119,40 @@ jobs:
         run: |
           Write-Host "NOTE: This workflow compiles Windows 7 SP1-targeted binaries (_WIN32_WINNT=0x0601, /MT, net48, SSE2+AVX2) on windows-latest (Windows Server 2022)."
           Write-Host "Runtime verification on Windows 7 SP1 / 8 / 8.1 requires a self-hosted legacy OS runner or physical/VM test."
+
+  publish-public-release:
+    name: Publish Permanent Public Download (Releases)
+    needs: build-windows
+    if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged installers & portable ZIPs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: UniversalVoiceTyping-Installer-and-ZIP-*
+          merge-multiple: true
+          path: staged
+
+      - name: Combine SHA256SUMS
+        run: |
+          if ls staged/SHA256SUMS-*.txt 1> /dev/null 2>&1; then
+            cat staged/SHA256SUMS-*.txt > staged/SHA256SUMS.txt
+            rm -f staged/SHA256SUMS-*.txt
+          fi
+          ls -la staged/
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Universal Voice Typing v1.0.0
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            staged/*.exe
+            staged/*.zip
+            staged/SHA256SUMS.txt
