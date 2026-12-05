@@ -1,0 +1,115 @@
+name: Build Windows Desktop App (.exe)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: "Target architecture"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - x64
+          - x86
+      whisper_tag:
+        description: "whisper.cpp release tag"
+        required: true
+        default: "v1.6.2"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build .exe (${{ matrix.arch }})
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: UniversalVoiceTyping
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ x64, x86 ]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check architecture filter
+        id: filter
+        shell: pwsh
+        run: |
+          $run = $true
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.architecture }}" -ne "all" -and "${{ inputs.architecture }}" -ne "${{ matrix.arch }}") {
+            $run = $false
+          }
+          "should_run=$($run.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup .NET SDK
+        if: steps.filter.outputs.should_run == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Inno Setup 6
+        if: steps.filter.outputs.should_run == 'true'
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Fetch whisper.cpp
+        if: steps.filter.outputs.should_run == 'true'
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.whisper_tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v1.6.2" }
+          .\scripts\fetch-whisper-cpp.ps1 -Tag $tag
+
+      - name: Build C++ Native Engines (SSE2 + AVX2) & C# WPF App (.exe)
+        if: steps.filter.outputs.should_run == 'true'
+        shell: pwsh
+        run: .\scripts\build-all.ps1 -Arch ${{ matrix.arch }} -Configuration Release -SkipTests
+
+      - name: Package Setup Installer (.exe) and Portable ZIP
+        if: steps.filter.outputs.should_run == 'true'
+        shell: pwsh
+        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "1.0.0" -RequireInstaller
+
+      - name: Upload Setup Installer (.exe) & Portable ZIP (${{ matrix.arch }})
+        if: success() && steps.filter.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UniversalVoiceTyping-Installer-and-ZIP-${{ matrix.arch }}
+          path: |
+            UniversalVoiceTyping/dist/packages/*${{ matrix.arch }}*
+          if-no-files-found: error
+
+      - name: Upload Compiled App Folder (${{ matrix.arch }})
+        if: success() && steps.filter.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UniversalVoiceTyping-Portable-Folder-${{ matrix.arch }}
+          path: UniversalVoiceTyping/dist/${{ matrix.arch }}/Release/App/
+          if-no-files-found: error
+
+      - name: Upload Build Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ matrix.arch }}
+          path: |
+            UniversalVoiceTyping/build/**/*.log
+            UniversalVoiceTyping/build/**/CMakeFiles/*.log
+          if-no-files-found: ignore
+
+      - name: Record Compatibility Scope Note
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "NOTE: This workflow compiles Windows 7 SP1-targeted binaries (_WIN32_WINNT=0x0601, /MT, net48, SSE2+AVX2) on windows-latest (Windows Server 2022)."
+          Write-Host "Runtime verification on Windows 7 SP1 / 8 / 8.1 requires a self-hosted legacy OS runner or physical/VM test."
