@@ -1,0 +1,99 @@
+name: Release Universal Voice Typing
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without leading v, e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-package:
+    name: Build Release (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ x64, x86 ]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $v = "${{ inputs.version }}"
+          }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Fetch whisper.cpp v1.6.2
+        shell: pwsh
+        run: .\scripts\fetch-whisper-cpp.ps1 -Tag v1.6.2
+
+      - name: Build & Run Tests (${{ matrix.arch }})
+        shell: pwsh
+        run: .\scripts\build-all.ps1 -Arch ${{ matrix.arch }} -Configuration Release
+
+      - name: Package Release (${{ matrix.arch }})
+        shell: pwsh
+        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Upload Staged Release Assets
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-${{ matrix.arch }}
+          path: dist/packages/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-and-package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all staged release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: staged
+          merge-multiple: true
+
+      - name: Combine SHA256SUMS
+        run: |
+          cat staged/SHA256SUMS-*.txt > staged/SHA256SUMS.txt
+          rm -f staged/SHA256SUMS-*.txt
+          ls -la staged/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
+          name: Universal Voice Typing ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            staged/*.exe
+            staged/*.zip
+            staged/SHA256SUMS.txt

@@ -1,0 +1,302 @@
+<UserControl x:Class="UniversalVoiceTyping.App.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Upper Section: Hero Mic Control (Left) + Language Card Grid (Right) -->
+        <Grid Grid.Row="0" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.05*"/>
+                <ColumnDefinition Width="1.25*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Hero Microphone Button -->
+            <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,14,0">
+                <Button Command="{Binding ToggleDictationCommand}"
+                        Width="172" Height="172"
+                        Cursor="Hand"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        AutomationProperties.Name="Start or Stop Voice Typing">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid>
+                                <Ellipse Width="172" Height="172" Fill="#12117DF6"/>
+                                <Ellipse Width="150" Height="150" Fill="#22117DF6"/>
+                                <Ellipse x:Name="CoreCircle" Width="128" Height="128">
+                                    <Ellipse.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#2494FF" Offset="0"/>
+                                            <GradientStop Color="#095CD6" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Ellipse.Fill>
+                                    <Ellipse.Effect>
+                                        <DropShadowEffect Color="#0B5ED7" Opacity="0.32" BlurRadius="18" ShadowDepth="4"/>
+                                    </Ellipse.Effect>
+                                </Ellipse>
+                                <Path Data="M12,2 A3,3 0 0,1 15,5 V11 A3,3 0 0,1 9,11 V5 A3,3 0 0,1 12,2 Z M7,10 A1,1 0 0,0 5,10 A7,7 0 0,0 11,16.92 V20 H8 A1,1 0 0,0 8,22 H16 A1,1 0 0,0 16,20 H13 V16.92 A7,7 0 0,0 19,10 A1,1 0 0,0 17,10 A5,5 0 0,1 7,10 Z"
+                                      Fill="White"
+                                      Width="46"
+                                      Height="56"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsListening}" Value="True">
+                                    <Setter TargetName="CoreCircle" Property="Fill">
+                                        <Setter.Value>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#1CC88A" Offset="0"/>
+                                                <GradientStop Color="#0D9464" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <TextBlock Text="{Binding DictationButtonTitle}"
+                           FontSize="17"
+                           FontWeight="Bold"
+                           Foreground="#0F2547"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Margin="0,12,0,6"/>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Text="Or press"
+                               FontSize="12.5"
+                               Foreground="#2557A7"
+                               VerticalAlignment="Center"
+                               Margin="0,0,8,0"/>
+                    <Border Background="White"
+                            BorderBrush="#CFDFF5"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="9,3">
+                        <TextBlock Text="{Binding HotkeyDisplay}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#13294B"/>
+                    </Border>
+                </StackPanel>
+
+                <!-- Live Input Level Bar while Listening -->
+                <ProgressBar Value="{Binding InputLevel, Mode=OneWay}"
+                             Maximum="1.0"
+                             Height="6"
+                             Width="180"
+                             Margin="0,10,0,0"
+                             Foreground="#117DF6"
+                             Background="#DCE8FA"
+                             Visibility="{Binding IsListening, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+
+            <!-- Select Language Card -->
+            <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <TextBlock Text="🌐" FontSize="18" Foreground="#117DF6" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Select Language"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="#0F2547"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Languages}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" Rows="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Margin="5"
+                                        Command="{Binding DataContext.SelectLanguageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Code}"
+                                        Cursor="Hand"
+                                        BorderThickness="0"
+                                        Background="Transparent">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="CardBd"
+                                                    Background="White"
+                                                    BorderBrush="#D3E2F6"
+                                                    BorderThickness="1.2"
+                                                    CornerRadius="10"
+                                                    Padding="12,11">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border x:Name="Badge"
+                                                            Width="32" Height="26"
+                                                            CornerRadius="6"
+                                                            Background="#EBF3FF"
+                                                            VerticalAlignment="Center"
+                                                            Margin="0,0,10,0">
+                                                        <TextBlock x:Name="BadgeTxt"
+                                                                   Text="{Binding ScriptBadge}"
+                                                                   FontSize="11"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#0F54BD"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock x:Name="NativeTxt"
+                                                                   Text="{Binding NativeName}"
+                                                                   FontSize="15"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#0F2547"/>
+                                                        <TextBlock x:Name="EnglishTxt"
+                                                                   Text="{Binding EnglishName, StringFormat=({0})}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="#506A8E"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="CardBd" Property="Background" Value="{StaticResource PrimaryBlueGradient}"/>
+                                                    <Setter TargetName="CardBd" Property="BorderBrush" Value="#0A61DB"/>
+                                                    <Setter TargetName="Badge" Property="Background" Value="#33FFFFFF"/>
+                                                    <Setter TargetName="BadgeTxt" Property="Foreground" Value="White"/>
+                                                    <Setter TargetName="NativeTxt" Property="Foreground" Value="White"/>
+                                                    <Setter TargetName="EnglishTxt" Property="Foreground" Value="#E6F1FF"/>
+                                                </DataTrigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="CardBd" Property="Opacity" Value="0.93"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Status Banner -->
+                    <Border Margin="5,12,5,0"
+                            Background="#F2F7FF"
+                            BorderBrush="#D9E8FC"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="11,9">
+                        <DockPanel>
+                            <Ellipse DockPanel.Dock="Left"
+                                     Width="12" Height="12"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,9,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#22A745"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsModelReadyOffline}" Value="False">
+                                                <Setter Property="Fill" Value="#D97706"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <Button DockPanel.Dock="Right"
+                                    Content="Get Model"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Padding="10,4"
+                                    FontSize="11"
+                                    Command="{Binding NavigateCommand}"
+                                    CommandParameter="LanguageManager"
+                                    Visibility="{Binding IsModelReadyOffline, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#1A4B2E"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Last Recognized Preview Strip (if non-empty) -->
+        <Border Grid.Row="1"
+                Margin="0,8,0,10"
+                Background="White"
+                BorderBrush="#D7E5F8"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="12,8"
+                Visibility="{Binding LastRecognizedText, Converter={StaticResource StrNotEmptyToVis}}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left"
+                           Text="Last Recognized:"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="#2557A7"
+                           Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding LastRecognizedText}"
+                           FontSize="12"
+                           Foreground="#0F2547"
+                           TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Bottom 4 Feature Cards -->
+        <UniformGrid Grid.Row="2" Columns="4" Margin="0,6,0,0">
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,8,0" Padding="12,11">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="34" Height="34" CornerRadius="17" Background="#E9F2FF" Margin="0,0,10,0">
+                        <TextBlock Text="⚡" FontSize="16" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Works Offline" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
+                        <TextBlock Text="No Internet Needed" FontSize="10.5" Foreground="#4E688D"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="12,11">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="34" Height="34" CornerRadius="17" Background="#E9F2FF" Margin="0,0,10,0">
+                        <TextBlock Text="🪶" FontSize="16" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Lightweight" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
+                        <TextBlock Text="Low Resource" FontSize="10.5" Foreground="#4E688D"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="12,11">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="34" Height="34" CornerRadius="17" Background="#E8F7EE" Margin="0,0,10,0">
+                        <TextBlock Text="🛡" FontSize="16" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Privacy First" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
+                        <TextBlock Text="Your Data is Safe" FontSize="10.5" Foreground="#4E688D"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="8,0,0,0" Padding="12,11">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="34" Height="34" CornerRadius="17" Background="#E9F2FF" Margin="0,0,10,0">
+                        <TextBlock Text="∞" FontSize="18" FontWeight="Bold" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="One-Time Download" FontSize="12.5" FontWeight="Bold" Foreground="#0F2547"/>
+                        <TextBlock Text="Use Forever" FontSize="10.5" Foreground="#4E688D"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+    </Grid>
+</UserControl>

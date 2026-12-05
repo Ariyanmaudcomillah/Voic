@@ -1,0 +1,59 @@
+name: Run Automated Tests & Validation
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-repo:
+    name: Validate Manifest, XAML & Workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run repository integrity validator
+        run: python3 scripts/validate_repo.py
+
+  test-windows-unit:
+    name: C# Unit Tests (net48 / x64)
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore test dependencies
+        shell: pwsh
+        run: dotnet restore src/UniversalVoiceTyping.Tests/UniversalVoiceTyping.Tests.csproj -p:Platform=x64
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          dotnet test src/UniversalVoiceTyping.Tests/UniversalVoiceTyping.Tests.csproj `
+            -c Release -p:Platform=x64 --no-restore `
+            --logger "trx;LogFileName=test-results.trx" `
+            --results-directory TestResults
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore

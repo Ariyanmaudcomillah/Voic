@@ -1,0 +1,80 @@
+<UserControl x:Class="UniversalVoiceTyping.App.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock Text="About Universal Voice Typing" FontSize="20" FontWeight="Bold" Foreground="#0F2547" Margin="0,0,0,12"/>
+
+            <!-- Developer Identity Card with Exact Real Portrait -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="20" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Circular Portrait Frame -->
+                    <Border Grid.Column="0"
+                            Width="136" Height="136"
+                            CornerRadius="68"
+                            BorderBrush="#117DF6"
+                            BorderThickness="3"
+                            Padding="3"
+                            Background="White"
+                            Margin="0,0,22,0">
+                        <Ellipse>
+                            <Ellipse.Fill>
+                                <ImageBrush ImageSource="pack://application:,,,/Assets/DeveloperPortrait/developer-portrait.jpg"
+                                            Stretch="UniformToFill"
+                                            RenderOptions.BitmapScalingMode="HighQuality"/>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                    </Border>
+
+                    <!-- Developer Details -->
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Developed by"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="#117DF6"/>
+                        <TextBlock Text="{Binding DeveloperNameBengali}"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   Foreground="#0F2547"
+                                   Margin="0,2,0,2"/>
+                        <TextBlock Text="{Binding DeveloperNameEnglish}"
+                                   FontSize="15.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#2557A7"
+                                   Margin="0,0,0,10"/>
+                        <Border Background="#EFF5FF" CornerRadius="8" Padding="10,7" HorizontalAlignment="Left" Margin="0,0,0,8">
+                            <TextBlock Text="{Binding CopyrightNotice}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="#0F3D8A"/>
+                        </Border>
+                        <TextBlock FontSize="12" Foreground="#4E688D">
+                            <Run Text="Version "/>
+                            <Run Text="{Binding AppVersion, Mode=OneWay}" FontWeight="SemiBold"/>
+                            <Run Text=" • "/>
+                            <Run Text="{Binding OsEnvironmentSummary, Mode=OneWay}"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Third-Party Open-Source Notices -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                <StackPanel>
+                    <TextBlock Text="Third-Party Open-Source Notices" FontSize="14.5" FontWeight="Bold" Foreground="#0F2547" Margin="0,0,0,8"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#354F73" LineHeight="19">
+                        • whisper.cpp &amp; ggml — Copyright (c) 2023–2026 Georgi Gerganov and The ggml authors (MIT License). Used for local offline speech-to-text inference.
+                        &#x0a;• OpenAI Whisper Multilingual Weights — Copyright (c) 2022 OpenAI (MIT License). Downloaded separately by the user from Hugging Face (ggerganov/whisper.cpp).
+                        &#x0a;• Inno Setup 6 — Copyright (c) 1997–2026 Jordan Russell / Martijn Laan (Inno Setup License). Used for Windows 7 SP1–Windows 11 packaging.
+                        &#x0a;&#x0a;Third-party libraries and speech models remain the intellectual property of their respective authors. Universal Voice Typing processes all microphone audio strictly on-device without cloud uploads or telemetry.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

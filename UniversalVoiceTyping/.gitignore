@@ -1,0 +1,33 @@
+# Build & CI outputs
+bin/
+obj/
+out/
+build/
+dist/
+artifacts/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.obj
+*.user
+*.suo
+.vs/
+
+# Downloaded third-party source & speech models (never commit large weights)
+third_party/
+models/*.bin
+models/*.gguf
+!models/model-manifest.json
+
+# Installer & release archives
+installer/Output/
+*.zip
+SHA256SUMS.txt
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

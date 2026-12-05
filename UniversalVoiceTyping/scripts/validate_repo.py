@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""
+Validates repository structure, JSON manifest, XML/XAML/csproj/manifest well-formedness,
+GitHub Actions YAML basic syntax, asset existence, and binary headers.
+"""
+
+import json
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+def check_required_files(root: Path) -> list[str]:
+    required = [
+        "UniversalVoiceTyping.sln",
+        "LICENSE",
+        "README.md",
+        ".gitignore",
+        "models/model-manifest.json",
+        "installer/UniversalVoiceTyping.iss",
+        "docs/BUILD.md",
+        "docs/WINDOWS-COMPATIBILITY.md",
+        "docs/MODEL-LICENSES.md",
+        "docs/THIRD-PARTY-NOTICES.md",
+        "docs/USER-GUIDE-BN.md",
+        "docs/TEST-REPORT.md",
+        ".github/workflows/build-windows.yml",
+        ".github/workflows/test.yml",
+        ".github/workflows/release.yml",
+        "src/UniversalVoiceTyping.Engine/CMakeLists.txt",
+        "src/UniversalVoiceTyping.Engine/include/uvt_engine.h",
+        "src/UniversalVoiceTyping.App/UniversalVoiceTyping.App.csproj",
+        "src/UniversalVoiceTyping.App/app.manifest",
+        "src/UniversalVoiceTyping.App/App.xaml",
+        "src/UniversalVoiceTyping.App/MainWindow.xaml",
+        "src/UniversalVoiceTyping.App/Assets/DeveloperPortrait/developer-portrait.jpg",
+        "src/UniversalVoiceTyping.App/Assets/Icons/app-icon.ico",
+        "src/UniversalVoiceTyping.App/Assets/Images/app-logo.png",
+        "src/UniversalVoiceTyping.Tests/UniversalVoiceTyping.Tests.csproj",
+    ]
+    errors = []
+    for rel in required:
+        if not (root / rel).is_file():
+            errors.append(f"Missing required file: {rel}")
+    return errors
+
+
+def check_xml_files(root: Path) -> list[str]:
+    errors = []
+    for ext in ("*.xaml", "*.csproj", "*.manifest"):
+        for path in root.rglob(ext):
+            try:
+                ET.parse(path)
+            except ET.ParseError as exc:
+                errors.append(f"XML parse error in {path.relative_to(root)}: {exc}")
+    return errors
+
+
+def check_manifest(root: Path) -> list[str]:
+    errors = []
+    mpath = root / "models/model-manifest.json"
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return [f"Failed to parse model-manifest.json: {exc}"]
+
+    langs = [l["code"] for l in data.get("supportedLanguages", [])]
+    if sorted(langs) != ["ar", "bn", "en", "ur"]:
+        errors.append(f"Expected 4 supported languages [ar, bn, en, ur], got {langs}")
+
+    models = data.get("models", [])
+    if not models:
+        errors.append("Manifest contains zero models")
+    for m in models:
+        if not m.get("isSharedMultilingual"):
+            errors.append(f"Model {m.get('id')} is not marked shared multilingual")
+        if not (m.get("sha256") or m.get("sha1")):
+            errors.append(f"Model {m.get('id')} lacks checksum")
+    return errors
+
+
+def check_assets(root: Path) -> list[str]:
+    errors = []
+    ico_dir = root / "src/UniversalVoiceTyping.App/Assets/Icons"
+    for ico in ico_dir.glob("*.ico"):
+        b = ico.read_bytes()
+        if len(b) < 22 or b[:4] != b"\x00\x00\x01\x00":
+            errors.append(f"Invalid ICO header in {ico.name}")
+    portrait = root / "src/UniversalVoiceTyping.App/Assets/DeveloperPortrait/developer-portrait.jpg"
+    if portrait.exists():
+        b = portrait.read_bytes()
+        if not b.startswith(b"\xff\xd8"):
+            errors.append("Developer portrait is not a valid JPEG")
+    return errors
+
+
+def check_workflows(root: Path) -> list[str]:
+    errors = []
+    wf_dir = root / ".github/workflows"
+    for yml in wf_dir.glob("*.yml"):
+        text = yml.read_text(encoding="utf-8")
+        if "\t" in text:
+            errors.append(f"Tab character found in YAML {yml.name} (YAML forbids tabs)")
+        for required_key in ("name:", "on:", "jobs:"):
+            if not re.search(rf"^{required_key}", text, re.MULTILINE):
+                errors.append(f"Missing top-level '{required_key}' in {yml.name}")
+    return errors
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parent.parent
+    all_errors = []
+    all_errors.extend(check_required_files(root))
+    all_errors.extend(check_xml_files(root))
+    all_errors.extend(check_manifest(root))
+    all_errors.extend(check_assets(root))
+    all_errors.extend(check_workflows(root))
+
+    if all_errors:
+        for err in all_errors:
+            print("ERROR:", err, file=sys.stderr)
+        return 1
+
+    print("Repository validation PASSED: all manifests, XML/XAML, assets, and workflows are valid.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

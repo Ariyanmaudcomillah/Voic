@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "1.0.0",
+  "engine": "whisper.cpp",
+  "recommendedWhisperCppTag": "v1.6.2",
+  "sharedMultilingualExplanation": "Whisper multilingual models (tiny, base, small, medium, large-v3-turbo) share a single GGML weight file that natively supports Bengali (bn), Arabic (ar), English (en), and Urdu (ur). Downloading one shared model unlocks offline voice typing for all four languages without duplicate downloads.",
+  "supportedLanguages": [
+    {
+      "code": "bn",
+      "englishName": "Bengali",
+      "nativeName": "বাংলা",
+      "scriptDirection": "ltr",
+      "samplePhrase": "আমি বাংলায় ভয়েস টাইপিং ব্যবহার করছি।"
+    },
+    {
+      "code": "ar",
+      "englishName": "Arabic",
+      "nativeName": "العربية",
+      "scriptDirection": "rtl",
+      "samplePhrase": "مرحباً، أستخدم الكتابة الصوتية بدون إنترنت."
+    },
+    {
+      "code": "en",
+      "englishName": "English",
+      "nativeName": "English",
+      "scriptDirection": "ltr",
+      "samplePhrase": "Hello, I am using offline Universal Voice Typing."
+    },
+    {
+      "code": "ur",
+      "englishName": "Urdu",
+      "nativeName": "اردو",
+      "scriptDirection": "rtl",
+      "samplePhrase": "السلام علیکم، میں آف لائن وائس ٹائپنگ استعمال کر رہا ہوں۔"
+    }
+  ],
+  "models": [
+    {
+      "id": "whisper-tiny",
+      "tier": "Tiny (Fastest / Low RAM)",
+      "fileName": "ggml-tiny.bin",
+      "version": "whisper-v1-ggml",
+      "license": "MIT",
+      "licenseUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/main/LICENSE",
+      "sourceName": "Hugging Face — ggerganov/whisper.cpp",
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
+      "expectedSizeBytes": 77691713,
+      "sha256": "",
+      "sha1": "bd577a113a864445d4c299885e0cb97d4ba92b5f",
+      "minimumRamMb": 512,
+      "isRecommended": false,
+      "isSharedMultilingual": true,
+      "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
+      "languageQualityNotes": {
+        "bn": "Basic — usable on low-end PCs, higher error rate for Bengali.",
+        "ar": "Fair — works for clear Modern Standard Arabic.",
+        "en": "Good — fast and accurate for everyday English.",
+        "ur": "Basic — usable for simple phrases; Small or Turbo recommended."
+      }
+    },
+    {
+      "id": "whisper-base",
+      "tier": "Base (Balanced Light)",
+      "fileName": "ggml-base.bin",
+      "version": "whisper-v1-ggml",
+      "license": "MIT",
+      "licenseUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/main/LICENSE",
+      "sourceName": "Hugging Face — ggerganov/whisper.cpp",
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+      "expectedSizeBytes": 147951465,
+      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+      "sha1": "465707469ff3a37a2b9b8d8f89f2f99de7299dac",
+      "minimumRamMb": 768,
+      "isRecommended": false,
+      "isSharedMultilingual": true,
+      "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
+      "languageQualityNotes": {
+        "bn": "Moderate — improved Bengali recognition over Tiny.",
+        "ar": "Good — reliable Arabic dictation.",
+        "en": "Very Good — fast and accurate English dictation.",
+        "ur": "Moderate — decent Urdu dictation; Small is stronger."
+      }
+    },
+    {
+      "id": "whisper-small",
+      "tier": "Small (Recommended)",
+      "fileName": "ggml-small.bin",
+      "version": "whisper-v1-ggml",
+      "license": "MIT",
+      "licenseUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/main/LICENSE",
+      "sourceName": "Hugging Face — ggerganov/whisper.cpp",
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
+      "expectedSizeBytes": 487601967,
+      "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+      "sha1": "55356645c2b361a969dfd0ef2c5a50d530afd8d5",
+      "minimumRamMb": 1536,
+      "isRecommended": true,
+      "isSharedMultilingual": true,
+      "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
+      "languageQualityNotes": {
+        "bn": "Good — recommended CPU balance for Bengali.",
+        "ar": "Very Good — strong accuracy for Arabic.",
+        "en": "Excellent — high-accuracy English dictation.",
+        "ur": "Good — solid accuracy for Urdu on CPU."
+      }
+    },
+    {
+      "id": "whisper-large-v3-turbo-q5",
+      "tier": "Large v3 Turbo Q5 (High Accuracy)",
+      "fileName": "ggml-large-v3-turbo-q5_0.bin",
+      "version": "whisper-large-v3-turbo-q5_0",
+      "license": "MIT",
+      "licenseUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/main/LICENSE",
+      "sourceName": "Hugging Face — ggerganov/whisper.cpp",
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+      "expectedSizeBytes": 574041195,
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "sha1": "",
+      "minimumRamMb": 2048,
+      "isRecommended": false,
+      "isSharedMultilingual": true,
+      "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
+      "languageQualityNotes": {
+        "bn": "Best — markedly higher Bengali accuracy (requires faster multi-core CPU).",
+        "ar": "Best — high accuracy across Arabic speech.",
+        "en": "Best — near state-of-the-art English accuracy.",
+        "ur": "Best — strongest Urdu recognition among offline CPU-feasible sizes."
+      }
+    }
+  ]
+}

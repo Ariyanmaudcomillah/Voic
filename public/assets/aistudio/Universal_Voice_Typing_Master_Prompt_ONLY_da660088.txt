@@ -1,0 +1,670 @@
+PROJECT NAME Universal Voice Typing
+
+PROJECT TYPE A native Windows desktop application for offline
+multilingual speech-to-text and system-wide voice typing.
+
+PRIMARY GOAL Create a complete, maintainable Windows desktop application
+that allows a user to speak into a microphone and type the recognized
+text into the currently focused text field in ordinary Windows
+applications. The application should run quietly in the background with
+a System Tray icon and an optional small floating microphone widget.
+
+The user should install the application, download the required
+speech-recognition model once, and then use voice typing offline. Normal
+speech recognition must not require an internet connection or send audio
+to a cloud service.
+
+IMPORTANT: Do not build this as a website, web app, Electron app, or
+browser-only application. The deliverable must be a native Windows
+desktop project.
+
+============================================================ 1.
+SUPPORTED LANGUAGES
+============================================================
+
+The application initially supports exactly these four languages:
+
+1.  Bengali (বাংলা) — language code: bn
+2.  Arabic (العربية) — language code: ar
+3.  English — language code: en
+4.  Urdu (اردو) — language code: ur
+
+The interface must display each language in its own native script and
+provide a clear language selector.
+
+Language selection must control the speech-recognition language. Do not
+confuse the recognition language with the Windows display language or
+keyboard layout.
+
+MODEL MANAGEMENT REQUIREMENT: Use Whisper.cpp as the initial
+multilingual speech-recognition engine if its selected model supports
+all four languages adequately.
+
+Whisper multilingual models can recognize multiple languages using a
+shared model. Therefore, do not falsely create four separate model
+downloads if the same multilingual model is used for all four languages.
+
+Instead: - Provide a Language Manager with four language entries. - Show
+which languages are supported by the installed model. - Download a
+shared multilingual model once when appropriate. - If genuinely
+separate, better-performing language-specific models are available and
+compatible, allow optional language-specific model packs. - Clearly show
+the actual model size and whether storage is shared. - Never show a
+language as offline-ready until its required model files are downloaded
+and verified. - Allow the user to choose a smaller/faster or
+larger/more-accurate model when supported. - Do not download model files
+automatically without user consent.
+
+The application must work without internet after the required model
+files have been downloaded and verified.
+
+============================================================ 2. REQUIRED
+PROGRAMMING LANGUAGES AND TECHNOLOGIES
+============================================================
+
+Use these technologies for the actual project:
+
+A. C# Purpose: - Main Windows desktop application. - Application
+lifecycle and background operation. - System Tray icon and tray menu. -
+Floating microphone widget. - Settings and language manager. - Model
+download and verification manager. - Global keyboard shortcut
+management. - Communication with the native speech engine. - Installer
+integration and application configuration.
+
+B. C++ Purpose: - Native audio processing components where necessary. -
+Integration with Whisper.cpp. - Speech-recognition engine wrapper. -
+Efficient native processing and interop with the C# application.
+
+C. XAML Purpose: - Native Windows desktop user interface. - Main window,
+navigation, settings, language manager, About page and welcome screen. -
+Use WPF/XAML if that is the most practical route for the required
+Windows 7–11 compatibility. - Do not use modern WinUI 3 if it prevents
+Windows 7/8 support.
+
+D. Python Purpose: - Optional developer-only scripts for model
+inspection, testing, conversion or packaging. - Python must not be a
+required runtime dependency for end users. - Do not require users to
+install Python to run the application.
+
+RECOMMENDED ARCHITECTURE: - C# + WPF/XAML for the desktop application. -
+.NET Framework 4.8 as a candidate for the legacy-compatible Windows
+desktop layer, subject to validation on Windows 7 SP1 and other target
+versions. - C++ native library for Whisper.cpp integration. - A clear C#
+↔ C++ interop boundary, using a stable native DLL interface. - Keep
+speech engine, audio capture, text insertion, UI, model manager and
+settings in separate modules.
+
+Do not assume that selecting these technologies automatically guarantees
+Windows 7 compatibility. Verify every runtime, compiler, native
+dependency, API and model engine against the target operating systems.
+
+============================================================ 3. WINDOWS
+OPERATING SYSTEM COMPATIBILITY
+============================================================
+
+Target operating systems:
+
+-   Windows 7 (SP1 where required)
+-   Windows 8
+-   Windows 8.1
+-   Windows 10
+-   Windows 11
+
+Compatibility is a major project requirement.
+
+Important technical rules: - Choose a .NET and WPF version that can
+actually run on the stated Windows versions. - Select a compatible MSVC
+compiler/toolset and Windows SDK. - Set appropriate Windows API target
+versions where needed. - Avoid APIs that exist only in Windows 10/11
+unless guarded by runtime checks and a fallback is implemented. - Check
+all native DLL dependencies and their minimum supported Windows
+versions. - Check the selected Whisper.cpp revision and all of its
+dependencies for Windows 7/8 compatibility. - Check CPU instruction
+requirements such as AVX/AVX2. Provide a compatible CPU fallback where
+technically possible. - Do not require a modern GPU. - The application
+should have a CPU inference option. - Clearly document minimum RAM, CPU
+requirements, model storage and expected performance.
+
+Create a compatibility report that lists: - Windows version tested. -
+Build toolchain used. - Runtime dependencies. - Known limitations. -
+Features unavailable on older Windows versions. - Actual test evidence.
+
+Do not claim Windows 7, 8 or 8.1 support merely because the project
+compiles on a modern Windows runner. If a dependency makes an older OS
+unsupported, identify it honestly and propose a technically valid
+alternative.
+
+Build separate compatible targets/packages if necessary. Do not silently
+drop older Windows support.
+
+============================================================ 4. CORE
+VOICE TYPING WORKFLOW
+============================================================
+
+Expected user workflow:
+
+1.  User installs Universal Voice Typing.
+2.  The application starts and displays the welcome screen on the first
+    launch.
+3.  User selects a language.
+4.  User downloads the required speech model.
+5.  Application verifies the downloaded model.
+6.  The user opens Word, Notepad, a browser text field or another
+    ordinary text input.
+7.  User places the cursor in the desired text field.
+8.  User clicks the microphone tray icon or floating microphone button,
+    or uses the global keyboard shortcut.
+9.  User speaks.
+10. The speech engine recognizes the selected language locally.
+11. Recognized text is inserted at the currently focused cursor
+    position.
+12. User clicks again or uses the shortcut to stop voice typing.
+
+The main window must not need to remain open while the user types.
+
+============================================================ 5. SYSTEM
+TRAY AND BACKGROUND APPLICATION
+============================================================
+
+Implement a real Windows System Tray application.
+
+Required features: - Microphone icon in the notification area/System
+Tray. - Tray menu with Start Voice Typing, Stop Voice Typing, Select
+Language, Open Settings, About and Exit. - Tray icon tooltip showing the
+current state. - Different visual state for idle, listening, processing,
+error and offline/model-not-ready. - Minimize-to-tray behavior. - Option
+to start automatically with Windows. - Proper shutdown and cleanup. -
+Prevent accidental duplicate application instances, unless
+multi-instance mode is explicitly supported.
+
+The application should not consume significant CPU while idle. Do not
+keep speech recognition running continuously when the user has not
+started dictation.
+
+============================================================ 6. FLOATING
+MICROPHONE WIDGET
+============================================================
+
+Create a small, optional floating microphone widget.
+
+Requirements: - Always-on-top option. - Small and unobtrusive. -
+Draggable. - Remember its last position. - Click to start and stop
+dictation. - Show selected language. - Show listening/processing
+status. - Optional close/hide control. - Do not block the user’s text
+field or ordinary desktop workflow. - Allow the user to disable the
+floating widget and use only the tray icon.
+
+The widget must be functional, not just a decorative mockup.
+
+============================================================ 7.
+SYSTEM-WIDE TEXT INSERTION
+============================================================
+
+The recognized text should be inserted into the currently focused text
+field in ordinary Windows applications, including:
+
+-   Microsoft Word
+-   Notepad
+-   Web browsers
+-   Email composition fields
+-   Messaging applications
+-   Code editors
+-   Other standard editable text fields
+
+Use a robust Windows-compatible text insertion strategy.
+
+Evaluate appropriate methods such as: - Unicode keyboard input injection
+through supported Windows APIs. - Clipboard-based insertion as a
+fallback, with careful preservation/restoration of clipboard content. -
+Other suitable accessibility/text input interfaces where appropriate.
+
+Important: - Do not assume that every application accepts injected
+text. - Some elevated, secure, protected or custom-rendered fields may
+block automation. - Document these limitations. - Do not attempt to
+bypass secure desktop, password fields or protected input controls. -
+Preserve Unicode text correctly, including Bengali combining characters,
+Arabic right-to-left text and Urdu right-to-left text. - Test
+punctuation, spaces, line breaks and mixed-script text. - Do not corrupt
+the user’s clipboard.
+
+============================================================ 8. AUDIO
+CAPTURE AND MICROPHONE MANAGEMENT
+============================================================
+
+Implement: - Microphone device enumeration. - Microphone selection. -
+Default microphone option. - Input level monitoring. - Start/stop audio
+capture. - Clear microphone permission/error messages. - Correct sample
+rate and audio format conversion required by the recognition engine. -
+Audio buffering that avoids unnecessary latency and memory growth. -
+Safe handling when a microphone is unplugged during recording. - No
+audio recording or storage unless the user explicitly enables a feature
+that requires it.
+
+The user must be able to test the microphone from Settings.
+
+============================================================ 9. SPEECH
+RECOGNITION ENGINE
+============================================================
+
+Use Whisper.cpp as the primary initial speech recognition engine,
+provided the selected version and build dependencies are compatible with
+the supported Windows targets.
+
+Requirements: - Offline inference. - CPU inference support. - Model
+selection. - Language selection. - Recognition status. - Error
+handling. - Configurable performance/accuracy settings where
+supported. - No cloud API. - No network request during ordinary speech
+recognition. - Clear engine initialization and shutdown. - C++ engine
+exposed to C# through a stable interface.
+
+Do not invent a speech-recognition API. Use the real documented
+interfaces of the selected Whisper.cpp version.
+
+Do not bundle copyrighted or restricted model assets without confirming
+their license and redistribution terms. Provide a model download
+manifest with official source, version, license, expected file size and
+SHA-256 checksum. Verify downloaded files before use.
+
+============================================================ 10.
+LANGUAGE AND MODEL MANAGER
+============================================================
+
+Create a dedicated Language Manager page.
+
+For each language show: - Native language name. - English language
+name. - Language code. - Supported/unsupported status for the installed
+model. - Model name. - Download size. - Installed size, if known. -
+Download progress. - Verification status. - Offline-ready status. -
+Download, retry, remove and select actions as appropriate.
+
+The manager must: - Download only after user confirmation. - Support
+interrupted download recovery where practical. - Verify SHA-256
+checksums. - Avoid duplicate downloads of shared model files. - Store
+models in a clear user-writable application data directory. - Handle
+insufficient disk space. - Never delete a model while it is in use. -
+Explain when internet is required: only for downloading or updating
+models/application, not for offline recognition.
+
+============================================================ 11. UI
+DESIGN REFERENCE — MUST FOLLOW THE UPLOADED MOCKUP
+============================================================
+
+A separate UI reference image is attached to this prompt.
+
+Use that image as the visual design reference for the real desktop
+application.
+
+The reference shows: - A clean blue-and-white Windows desktop design. -
+A main application window. - A left navigation sidebar. - A large
+circular microphone control. - Language selection cards for Bengali,
+Arabic, English and Urdu. - Offline-ready status. - Feature cards. - A
+small floating microphone widget. - A System Tray menu concept. - A
+Windows desktop/taskbar context.
+
+Recreate the visual language and layout using native WPF/XAML controls.
+
+Design requirements: - Professional, polished, modern desktop
+appearance. - Blue and white color palette. - Clear typography and
+spacing. - Consistent icons. - Rounded cards and restrained shadows. -
+Clear hover, pressed, disabled and focus states. - Good scaling on
+common desktop resolutions. - Keyboard accessibility. - Avoid an
+exaggerated or generic AI-generated appearance. - Do not reproduce
+accidental text errors from the reference image. - Correct all spelling
+and language labels. - The UI must be responsive to real application
+state.
+
+Main navigation: 1. Home 2. Language Manager 3. Settings 4. Hotkeys 5.
+About
+
+Home page: - Large microphone start/stop control. - Current selected
+language. - Current recognition status. - Model readiness status. -
+Shortcut hint. - Offline status. - Small feature/status cards.
+
+Settings page: - Microphone selection. - Startup with Windows. -
+Floating widget enable/disable. - Widget position/behavior. - Global
+shortcut. - Text insertion method. - Recognition preferences. - Model
+storage location. - Welcome screen replay option. - Privacy information.
+
+Hotkeys page: - Show current shortcuts. - Allow changing shortcuts. -
+Detect shortcut conflicts. - Provide safe defaults.
+
+Language Manager page: - Four language cards. - Accurate model download
+and installation information. - Clear offline readiness status.
+
+About page: - Developer portrait and developer identity. - Application
+version. - Copyright. - License/third-party notices.
+
+All visible controls must have working event handlers and meaningful
+behavior. Do not create a static UI-only prototype.
+
+============================================================ 12.
+DEVELOPER IDENTITY, PORTRAIT AND COPYRIGHT
+============================================================
+
+The second uploaded image is the real developer portrait photo.
+
+Use this exact uploaded photograph in the About page/About Developer
+section.
+
+Developer’s Bengali name: মাওলানা মাহমুদুল হাসান আরমান
+
+Developer’s English name: Maulana Mahmudul Hasan Arman
+
+Display: Developed by মাওলানা মাহমুদুল হাসান আরমান Maulana Mahmudul Hasan
+Arman
+
+Copyright notice: © 2026 Maulana Mahmudul Hasan Arman. All Rights
+Reserved.
+
+Requirements: - Preserve the real photograph. - Do not generate a
+replacement person. - Do not alter the person’s identity or facial
+features. - Use a clean, professional portrait frame. - The portrait
+must be included as an actual project asset and packaged with the
+application. - Do not reference a temporary local upload path at
+runtime. - Copy the image into the project’s Assets folder and reference
+it through a stable relative/resource path. - Include developer identity
+on the About page. - A small, unobtrusive copyright line may appear in
+the main window footer. - Include all third-party open-source notices
+separately. Do not claim ownership of third-party libraries or models.
+
+============================================================ 13.
+FIRST-LAUNCH WELCOME SCREEN
+============================================================
+
+On the first application launch, display a professional welcome screen.
+
+Use the same blue-and-white design language as the UI reference.
+
+Show the following Bengali welcome text:
+
+স্বাগতম!
+
+Universal Voice Typing-এ আপনাকে স্বাগতম।
+
+আপনার কণ্ঠস্বর, আপনার ভাষা, আপনার টাইপিং।
+
+বাংলা, আরবি, ইংরেজি ও উর্দু ভাষায় অফলাইনে ভয়েস টাইপিংয়ের নতুন অভিজ্ঞতা।
+
+Developed by মাওলানা মাহমুদুল হাসান আরমান
+
+Show: - Application logo/icon. - Welcome heading. - Short
+introduction. - Developer name. - Continue button.
+
+Behavior: - Show the welcome screen on the first launch only. - Save the
+first-launch completion state in the application’s settings. - Do not
+show it on every normal startup. - Provide a Settings option to show the
+welcome screen again. - Do not require internet to show the welcome
+screen.
+
+============================================================ 14. PRIVACY
+AND SECURITY
+============================================================
+
+Privacy is a core feature.
+
+Requirements: - Speech recognition must run locally after model
+installation. - Do not upload microphone audio to a server. - Do not
+include analytics or telemetry by default. - Do not collect personal
+data unnecessarily. - Explain model downloads and their sources. -
+Verify downloaded files. - Store settings safely. - Do not expose
+secrets or API keys in source code. - Do not include unnecessary network
+dependencies in the speech recognition path.
+
+Clearly distinguish model download/update network activity from offline
+voice recognition.
+
+============================================================ 15. ERROR
+HANDLING AND USER EXPERIENCE
+============================================================
+
+Handle at least: - No microphone found. - Microphone unavailable. -
+Model not installed. - Model file corrupted. - Model checksum
+mismatch. - Insufficient disk space. - Unsupported CPU instruction
+set. - Native DLL missing. - Recognition engine initialization
+failure. - Text insertion failure. - Global shortcut conflict. -
+Permission/elevation mismatch. - Download interrupted. -
+Unsupported/secure text field.
+
+Show understandable messages. Do not crash silently.
+
+============================================================ 16.
+COMPLETE PROJECT STRUCTURE
+============================================================
+
+Create a clean, modular repository. Use a structure similar to:
+
+UniversalVoiceTyping/ | |– src/ | |– UniversalVoiceTyping.App/ | | |–
+App.xaml | | |– MainWindow.xaml | | |– Views/ | | |– ViewModels/ | | |–
+Services/ | | |– Tray/ | | |– FloatingWidget/ | | |– Settings/ | | |–
+LanguageManager/ | | |– Assets/ | | | |– DeveloperPortrait/ | | | |–
+Icons/ | | | |– Images/ | | |– Resources/ | | | |–
+UniversalVoiceTyping.Engine/ | | |– C++ source files | | |– C++ headers
+| | |– Whisper.cpp integration | | |– Audio processing | | |– Native DLL
+interface | | | |– UniversalVoiceTyping.Tests/ | |– scripts/ |– models/
+| |– model-manifest.json | |– README.md | |– installer/ |– docs/ | |–
+BUILD.md | |– WINDOWS-COMPATIBILITY.md | |– MODEL-LICENSES.md | |–
+THIRD-PARTY-NOTICES.md | |– .github/ | |– workflows/ | |–
+build-windows.yml | |– test.yml | |– release.yml | |– README.md |–
+LICENSE |– .gitignore |– global.json (only if appropriate for the chosen
+SDK) |– solution file
+
+You may improve this structure if the actual architecture requires it,
+but do not omit required modules.
+
+Do not commit large model files into GitHub. Model files must be
+downloaded separately through the Language Manager or documented release
+assets.
+
+============================================================ 17. GITHUB
+ACTIONS — COMPLETE BUILD AND RELEASE WORKFLOWS
+============================================================
+
+This is a mandatory deliverable.
+
+Create all required GitHub Actions workflow files under:
+
+.github/workflows/
+
+At minimum, create:
+
+A. build-windows.yml Purpose: - Restore dependencies. - Build C#
+application. - Build C++ native engine. - Run compilation checks. -
+Package output. - Upload build artifacts. - Use clear build
+configurations. - Produce logs when a build fails.
+
+B. test.yml Purpose: - Run unit tests. - Run available automated
+tests. - Validate configuration and packaging. - Report failures
+clearly.
+
+C. release.yml Purpose: - Trigger on a version tag such as v1.0.0, or
+manual workflow dispatch. - Build the release package. - Generate
+installer/package where supported. - Publish downloadable GitHub Release
+assets. - Include version information and checksums.
+
+GitHub workflow requirements: - Use correct YAML syntax. - Use supported
+GitHub Actions versions. - Pin important third-party actions to stable
+versions or commit SHAs where appropriate. - Do not put secrets in the
+repository. - Do not invent a successful build result. - Upload
+artifacts only after successful build steps. - Include architecture
+choices such as x64 and x86 only where dependencies genuinely support
+them. - Clearly separate modern Windows builds from legacy-compatible
+build targets if required. - Provide a manual workflow_dispatch
+trigger. - Include artifact names that are easy to identify. - Preserve
+build logs and useful error output. - Do not include model weights in
+the normal application build artifact.
+
+LEGACY WINDOWS BUILD REQUIREMENT: A modern GitHub-hosted Windows runner
+may not be able to run or validate a Windows 7/8-compatible binary.
+Investigate the correct compiler toolset, SDK and dependency versions.
+
+If a legacy-compatible build requires a special toolchain or a
+self-hosted runner: - Document it. - Provide a separate workflow or
+clearly defined build job. - Do not pretend that windows-latest proves
+Windows 7 compatibility. - Do not silently mark legacy support as tested
+when it is not.
+
+============================================================ 18. BUILD,
+PACKAGE AND INSTALLER
+============================================================
+
+Provide: - A reproducible build process. - A Windows installer or
+suitable installation package. - Correct application icon. - Version
+information. - Uninstall support. - User-writable model storage. -
+Proper shortcuts where appropriate. - Optional start-with-Windows
+setting. - Clean upgrade behavior. - No bundled language model weights
+unless explicitly required and legally permitted.
+
+Choose an installer technology compatible with the intended Windows
+versions. Verify its minimum OS requirements.
+
+The installer must not require the user to install Visual Studio,
+Python, CMake or developer tools.
+
+Bundle or install only the necessary runtime dependencies, subject to
+their licenses.
+
+============================================================ 19. TESTING
+AND ACCEPTANCE CRITERIA
+============================================================
+
+Do not declare the project complete until the following have been
+addressed:
+
+1.  The application builds from the repository.
+2.  The main window opens.
+3.  The first-launch welcome screen works.
+4.  The developer portrait appears on the About page.
+5.  The copyright notice appears correctly.
+6.  The System Tray icon works.
+7.  The floating widget works.
+8.  Start/stop dictation works.
+9.  Microphone selection works.
+10. Language selection works.
+11. Model download and checksum verification work.
+12. Offline recognition works after model download.
+13. Bengali recognition is tested.
+14. Arabic recognition is tested.
+15. English recognition is tested.
+16. Urdu recognition is tested.
+17. Unicode text insertion is tested.
+18. Right-to-left Arabic and Urdu text is handled correctly.
+19. Global shortcut works.
+20. The application handles missing/corrupt models gracefully.
+21. GitHub Actions build workflow is syntactically valid and builds the
+    project in its configured environment.
+22. Release workflow creates downloadable artifacts after a successful
+    release build.
+23. Windows compatibility claims are supported by actual tests or
+    clearly labeled as unverified.
+
+Create a test report. Mark each item as: - Passed - Failed - Not
+tested - Not applicable
+
+Never mark an item Passed without evidence.
+
+============================================================ 20.
+DOCUMENTATION
+============================================================
+
+Create a detailed README.md containing: - Project overview. - Supported
+languages. - Features. - Architecture. - Prerequisites for developers. -
+How to build locally. - How to run tests. - How to upload the repository
+to GitHub. - How to run GitHub Actions. - How to download build
+artifacts. - How to create a tagged release. - How to install the
+application. - How to download language models. - How to use offline
+voice typing. - Known limitations. - Windows compatibility matrix. -
+Model and third-party licenses.
+
+Also create a simple Bengali user guide for ordinary users.
+
+============================================================ 21. GITHUB
+REPOSITORY DELIVERY — DO NOT SKIP
+============================================================
+
+The final project must be ready to upload to a new or existing GitHub
+repository.
+
+Provide: - Every required source file. - Every required XAML file. -
+Every required C++ file. - Every required C# file. - Project and
+solution files. - Required resource files. - Developer portrait asset. -
+GitHub Actions YAML workflows. - Build and packaging scripts. -
+Documentation. - License and third-party notices. - A ZIP archive of the
+complete repository.
+
+Do not give only selected code snippets.
+
+Do not create fake files containing TODO comments instead of
+implementation.
+
+If the project is too large to generate in one pass: - Divide the work
+into clearly numbered implementation phases. - Maintain a complete file
+manifest. - Continue until every required file is created. - Never
+overwrite a completed file with an incomplete placeholder. - At the end,
+validate that all referenced files exist. - Create the final ZIP only
+after the repository structure is complete.
+
+If Google AI Studio cannot directly compile Windows binaries: - Still
+generate the complete source repository and GitHub Actions workflows. -
+Explain that the actual Windows build must run in GitHub Actions or a
+compatible Windows build environment. - Do not claim an installer exists
+until it has actually been built.
+
+============================================================ 22.
+DEVELOPMENT EXECUTION PLAN
+============================================================
+
+Work in this order:
+
+Phase 1 — Technical feasibility: - Verify Windows 7–11 compatibility. -
+Select actual compatible .NET/WPF, C++ toolchain, Whisper.cpp revision
+and dependencies. - Identify CPU requirements. - Create a compatibility
+matrix. - Explain any unavoidable limitations before implementation.
+
+Phase 2 — Repository foundation: - Create solution and project files. -
+Create modular folder structure. - Configure C# and C++ interop. - Add
+build scripts.
+
+Phase 3 — Functional desktop application: - Main window. - Navigation. -
+System Tray. - Floating widget. - Settings. - Welcome screen. - About
+page.
+
+Phase 4 — Speech engine: - Audio capture. - Whisper.cpp integration. -
+Model manager. - Four language selection. - Offline recognition.
+
+Phase 5 — System-wide typing: - Global shortcut. - Focused text
+insertion. - Unicode and right-to-left handling. - Clipboard fallback if
+required.
+
+Phase 6 — GitHub automation: - Build workflow. - Test workflow. -
+Release workflow. - Artifact packaging. - Documentation for GitHub use.
+
+Phase 7 — Verification: - Build and test all possible targets. - Check
+every referenced file. - Validate workflow YAML. - Check licenses. -
+Create final ZIP. - Provide a clear list of tested and untested items.
+
+============================================================ 23. FINAL
+NON-NEGOTIABLE INSTRUCTIONS
+============================================================
+
+-   Build a real native Windows desktop application.
+-   Use C#, C++, and XAML as specified.
+-   Do not replace the application with a web app.
+-   Support Bengali, Arabic, English and Urdu.
+-   Make offline recognition the central feature.
+-   Implement System Tray and floating microphone controls.
+-   Insert recognized text into ordinary focused Windows text fields.
+-   Use the uploaded UI image as the design reference.
+-   Use the uploaded real developer portrait in the About page.
+-   Display the developer name exactly as specified.
+-   Include the copyright notice.
+-   Show the Bengali welcome screen on first launch.
+-   Create complete GitHub Actions workflows.
+-   Provide the complete GitHub-ready repository and ZIP.
+-   Do not claim unsupported OS compatibility.
+-   Do not claim successful builds or tests without evidence.
+-   Do not leave essential features as placeholders.
+
+Start by presenting the technical feasibility and compatibility plan,
+then create the complete project files and workflows. Keep the
+implementation aligned with this specification throughout the entire
+project.

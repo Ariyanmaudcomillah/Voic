@@ -1,0 +1,97 @@
+name: Build Windows Desktop App
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      architecture:
+        description: "Target architecture"
+        required: true
+        default: "x64"
+        type: choice
+        options:
+          - x64
+          - x86
+      whisper_tag:
+        description: "whisper.cpp release tag"
+        required: true
+        default: "v1.6.2"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ x64, x86 ]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Skip non-selected architecture on manual dispatch
+        if: github.event_name == 'workflow_dispatch' && inputs.architecture != matrix.arch
+        run: Write-Host "Skipping ${{ matrix.arch }} (requested ${{ inputs.architecture }})"
+
+      - name: Setup .NET SDK
+        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Inno Setup 6
+        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Fetch whisper.cpp (${{ inputs.whisper_tag || 'v1.6.2' }})
+        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.whisper_tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v1.6.2" }
+          .\scripts\fetch-whisper-cpp.ps1 -Tag $tag
+
+      - name: Build C++ Native Engines (SSE2 + AVX2) & C# WPF App
+        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        shell: pwsh
+        run: .\scripts\build-all.ps1 -Arch ${{ matrix.arch }} -Configuration Release -SkipTests
+
+      - name: Package Portable ZIP and Inno Setup Installer
+        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        shell: pwsh
+        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "1.0.0"
+
+      - name: Upload Build Artifacts (${{ matrix.arch }})
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch)
+        uses: actions/upload-artifact@v4
+        with:
+          name: UniversalVoiceTyping-${{ matrix.arch }}
+          path: |
+            dist/packages/*${{ matrix.arch }}*
+          if-no-files-found: error
+
+      - name: Upload Build Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ matrix.arch }}
+          path: |
+            build/**/*.log
+            build/**/CMakeFiles/*.log
+          if-no-files-found: ignore
+
+      - name: Record Compatibility Scope Note
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "NOTE: This workflow compiles Windows 7 SP1-targeted binaries (_WIN32_WINNT=0x0601, /MT, net48, SSE2+AVX2) on windows-latest (Windows Server 2022)."
+          Write-Host "Runtime verification on Windows 7 SP1 / 8 / 8.1 requires a self-hosted legacy OS runner or physical/VM test."

@@ -1,0 +1,201 @@
+<UserControl x:Class="UniversalVoiceTyping.App.Views.LanguageManagerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <!-- Header -->
+            <TextBlock Text="Language &amp; Offline Model Manager"
+                       FontSize="20"
+                       FontWeight="Bold"
+                       Foreground="#0F2547"/>
+            <TextBlock Text="One shared multilingual Whisper.cpp model unlocks offline voice typing for all four languages (bn, ar, en, ur). Internet is only used when downloading or verifying models."
+                       FontSize="12.5"
+                       Foreground="#4E688D"
+                       TextWrapping="Wrap"
+                       Margin="0,4,0,12"/>
+
+            <!-- Status / Feedback Banner -->
+            <Border Background="#EDF4FF"
+                    BorderBrush="#CFE1FA"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="12,9"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding LanguageManagerMessage, Converter={StaticResource StrNotEmptyToVis}}">
+                <TextBlock Text="{Binding LanguageManagerMessage}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="#134594"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- Four Language Entries -->
+            <TextBlock Text="Supported Languages (4)"
+                       FontSize="14.5"
+                       FontWeight="Bold"
+                       Foreground="#0F2547"
+                       Margin="0,0,0,8"/>
+
+            <ItemsControl ItemsSource="{Binding Languages}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,10,10" Padding="13">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <DockPanel Grid.Row="0">
+                                    <Border DockPanel.Dock="Right"
+                                            CornerRadius="6"
+                                            Padding="8,3"
+                                            Background="#EBF3FF">
+                                        <TextBlock Text="{Binding Code, StringFormat=Code: {0}}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="#0F54BD"/>
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding NativeName}" FontSize="16" FontWeight="Bold" Foreground="#0F2547"/>
+                                        <TextBlock Text="{Binding EnglishName, StringFormat= ({0})}" FontSize="13" Foreground="#4E688D" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding StatusSummary}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Margin="0,6,0,2">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#B45309"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOfflineReady}" Value="True">
+                                                    <Setter Property="Foreground" Value="#15803D"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <DockPanel Grid.Row="2" Margin="0,4,0,0">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="Select"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Padding="10,4"
+                                            FontSize="11.5"
+                                            Command="{Binding DataContext.SelectLanguageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding Code}"/>
+                                    <TextBlock Text="{Binding QualityNote}"
+                                               FontSize="11"
+                                               Foreground="#5A7295"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0"/>
+                                </DockPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Shared Multilingual Model Packs -->
+            <TextBlock Text="Shared Multilingual Whisper.cpp Models (Official Hugging Face Source)"
+                       FontSize="14.5"
+                       FontWeight="Bold"
+                       Foreground="#0F2547"
+                       Margin="0,8,0,8"/>
+
+            <ItemsControl ItemsSource="{Binding Models}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,0,10" Padding="14">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <DockPanel Grid.Row="0">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="Download"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Padding="12,6"
+                                                FontSize="12"
+                                                Margin="0,0,6,0"
+                                                Command="{Binding DataContext.DownloadOrRetryModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+                                        <Button Content="Cancel"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="10,6"
+                                                FontSize="12"
+                                                Margin="0,0,6,0"
+                                                Command="{Binding DataContext.CancelDownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}"/>
+                                        <Button Content="Use Model"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                Padding="12,6"
+                                                FontSize="12"
+                                                Margin="0,0,6,0"
+                                                Command="{Binding DataContext.ActivateModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}"/>
+                                        <Button Content="Remove"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Padding="10,6"
+                                                FontSize="12"
+                                                Command="{Binding DataContext.RemoveModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Tier}" FontSize="14.5" FontWeight="Bold" Foreground="#0F2547"/>
+                                            <Border Background="#E7F0FE" CornerRadius="5" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SizeText}" FontSize="11" FontWeight="SemiBold" Foreground="#0F54BD"/>
+                                            </Border>
+                                            <Border Background="#E8F7EE" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="ACTIVE" FontSize="10.5" FontWeight="Bold" Foreground="#15803D"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock FontSize="11.5" Foreground="#4E688D" Margin="0,3,0,0">
+                                            <Run Text="{Binding FileName, Mode=OneWay}"/>
+                                            <Run Text=" • "/>
+                                            <Run Text="{Binding MinimumRamText, Mode=OneWay}"/>
+                                            <Run Text=" • License: "/>
+                                            <Run Text="{Binding License, Mode=OneWay}"/>
+                                            <Run Text=" • "/>
+                                            <Run Text="{Binding ChecksumShort, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding StatusText}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#1E467A"
+                                           Margin="0,8,0,0"/>
+
+                                <StackPanel Grid.Row="2" Margin="0,8,0,0" Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}">
+                                    <ProgressBar Value="{Binding DownloadProgress, Mode=OneWay}" Maximum="100" Height="8" Foreground="#117DF6" Background="#DFEBFA"/>
+                                    <TextBlock Text="{Binding ProgressStage}" FontSize="11" Foreground="#4E688D" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
