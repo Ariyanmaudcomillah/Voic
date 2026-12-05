@@ -17,7 +17,7 @@ namespace UniversalVoiceTyping.App.Services
         public string LoadedDllName => _library?.LoadedDllName ?? "Not loaded";
         public string LoadedModelPath => _loadedModelPath;
         public string InitializationError { get; private set; } = string.Empty;
-        public NativeEngineInterop.UvtCpuCaps CpuCaps => _library?.CpuCaps ?? default;
+        internal NativeEngineInterop.UvtCpuCaps CpuCaps => _library?.CpuCaps ?? default;
 
         public bool Initialize(out string errorMessage)
         {
