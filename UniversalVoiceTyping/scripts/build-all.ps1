@@ -17,19 +17,45 @@ $OutAppDir = Join-Path $RepoRoot "dist\$Arch\$Configuration\App"
 
 $CMakeArch = if ($Arch -eq "x64") { "x64" } else { "Win32" }
 
+function Get-CMakeGeneratorArgs {
+    $hasCl = $null -ne (Get-Command cl.exe -ErrorAction SilentlyContinue)
+    $hasNinja = $null -ne (Get-Command ninja.exe -ErrorAction SilentlyContinue)
+    if ($hasCl -and $hasNinja) {
+        return @("-G", "Ninja", "-DCMAKE_BUILD_TYPE=$Configuration", "-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl")
+    }
+
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $vsVer = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion 2>$null
+        if ($vsVer) {
+            $major = ($vsVer -split '\.')[0]
+            switch ($major) {
+                "18" { return @("-G", "Visual Studio 18 2026", "-A", $CMakeArch) }
+                "17" { return @("-G", "Visual Studio 17 2022", "-A", $CMakeArch) }
+                "16" { return @("-G", "Visual Studio 16 2019", "-A", $CMakeArch) }
+            }
+        }
+    }
+
+    return @("-A", $CMakeArch)
+}
+
+$GeneratorArgs = Get-CMakeGeneratorArgs
+Write-Host "Using CMake generator args: $($GeneratorArgs -join ' ')"
+
 foreach ($Simd in @("sse2", "avx2")) {
     $BuildDir = Join-Path $RepoRoot "build\engine-$Arch-$Simd"
     $EnableAvx2 = if ($Simd -eq "avx2") { "ON" } else { "OFF" }
 
     Write-Host "=== Configuring C++ Engine ($Arch / $Simd) ==="
-    cmake -S $EngineSrc -B $BuildDir -G "Visual Studio 17 2022" -A $CMakeArch `
-        -DUVT_ENABLE_AVX2=$EnableAvx2 `
-        -DUVT_FETCH_WHISPER=OFF `
-        -DWHISPER_CPP_DIR="$RepoRoot\third_party\whisper.cpp"
+    & cmake -S $EngineSrc -B $BuildDir @GeneratorArgs `
+        "-DUVT_ENABLE_AVX2=$EnableAvx2" `
+        "-DUVT_FETCH_WHISPER=OFF" `
+        "-DWHISPER_CPP_DIR=$RepoRoot\third_party\whisper.cpp"
     if ($LASTEXITCODE -ne 0) { throw "CMake configure failed for $Arch-$Simd" }
 
     Write-Host "=== Building C++ Engine ($Arch / $Simd) ==="
-    cmake --build $BuildDir --config $Configuration --parallel
+    & cmake --build $BuildDir --config $Configuration --parallel
     if ($LASTEXITCODE -ne 0) { throw "CMake build failed for $Arch-$Simd" }
 }
 
@@ -43,9 +69,16 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 
 # Copy both native DLLs (SSE2 fallback + AVX2 accelerated) alongside UniversalVoiceTyping.exe
 foreach ($Simd in @("sse2", "avx2")) {
-    $DllPath = Join-Path $RepoRoot "build\engine-$Arch-$Simd\$Configuration\UniversalVoiceTyping.Engine.$Simd.dll"
-    if (-not (Test-Path $DllPath)) {
-        throw "Expected native DLL missing: $DllPath"
+    $DllName = "UniversalVoiceTyping.Engine.$Simd.dll"
+    $MultiConfigDll = Join-Path $RepoRoot "build\engine-$Arch-$Simd\$Configuration\$DllName"
+    $SingleConfigDll = Join-Path $RepoRoot "build\engine-$Arch-$Simd\$DllName"
+
+    if (Test-Path $MultiConfigDll) {
+        $DllPath = $MultiConfigDll
+    } elseif (Test-Path $SingleConfigDll) {
+        $DllPath = $SingleConfigDll
+    } else {
+        throw "Expected native DLL missing: checked $MultiConfigDll and $SingleConfigDll"
     }
     Copy-Item $DllPath $OutAppDir -Force
 }

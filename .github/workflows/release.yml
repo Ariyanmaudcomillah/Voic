@@ -47,6 +47,11 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      - name: Set up MSVC Developer Command Prompt (${{ matrix.arch }})
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+
       - name: Install Inno Setup 6
         shell: pwsh
         run: choco install innosetup -y --no-progress
