@@ -29,6 +29,9 @@ jobs:
   build-windows:
     name: Build .exe (${{ matrix.arch }})
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: UniversalVoiceTyping
     strategy:
       fail-fast: false
       matrix:
@@ -83,7 +86,7 @@ jobs:
         with:
           name: UniversalVoiceTyping-Installer-and-ZIP-${{ matrix.arch }}
           path: |
-            dist/packages/*${{ matrix.arch }}*
+            UniversalVoiceTyping/dist/packages/*${{ matrix.arch }}*
           if-no-files-found: error
 
       - name: Upload Compiled App Folder (${{ matrix.arch }})
@@ -91,7 +94,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: UniversalVoiceTyping-Portable-Folder-${{ matrix.arch }}
-          path: dist/${{ matrix.arch }}/Release/App/
+          path: UniversalVoiceTyping/dist/${{ matrix.arch }}/Release/App/
           if-no-files-found: error
 
       - name: Upload Build Logs on Failure
@@ -100,8 +103,8 @@ jobs:
         with:
           name: build-logs-${{ matrix.arch }}
           path: |
-            build/**/*.log
-            build/**/CMakeFiles/*.log
+            UniversalVoiceTyping/build/**/*.log
+            UniversalVoiceTyping/build/**/CMakeFiles/*.log
           if-no-files-found: ignore
 
       - name: Record Compatibility Scope Note

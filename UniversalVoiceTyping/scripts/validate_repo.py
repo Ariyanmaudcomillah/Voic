@@ -12,6 +12,13 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
+def find_workflows_dir(root: Path) -> Path | None:
+    for candidate in (root.parent / ".github/workflows", root / ".github/workflows"):
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
 def check_required_files(root: Path) -> list[str]:
     required = [
         "UniversalVoiceTyping.sln",
@@ -26,9 +33,6 @@ def check_required_files(root: Path) -> list[str]:
         "docs/THIRD-PARTY-NOTICES.md",
         "docs/USER-GUIDE-BN.md",
         "docs/TEST-REPORT.md",
-        ".github/workflows/build-windows.yml",
-        ".github/workflows/test.yml",
-        ".github/workflows/release.yml",
         "src/UniversalVoiceTyping.Engine/CMakeLists.txt",
         "src/UniversalVoiceTyping.Engine/include/uvt_engine.h",
         "src/UniversalVoiceTyping.App/UniversalVoiceTyping.App.csproj",
@@ -44,6 +48,14 @@ def check_required_files(root: Path) -> list[str]:
     for rel in required:
         if not (root / rel).is_file():
             errors.append(f"Missing required file: {rel}")
+
+    wf_dir = find_workflows_dir(root)
+    if wf_dir is None:
+        errors.append("Missing .github/workflows directory in repository root or project root")
+    else:
+        for wf_name in ("build-windows.yml", "test.yml", "release.yml"):
+            if not (wf_dir / wf_name).is_file():
+                errors.append(f"Missing workflow file: {wf_dir / wf_name}")
     return errors
 
 
@@ -98,7 +110,9 @@ def check_assets(root: Path) -> list[str]:
 
 def check_workflows(root: Path) -> list[str]:
     errors = []
-    wf_dir = root / ".github/workflows"
+    wf_dir = find_workflows_dir(root)
+    if wf_dir is None:
+        return ["Cannot validate workflows: .github/workflows directory not found"]
     for yml in wf_dir.glob("*.yml"):
         text = yml.read_text(encoding="utf-8")
         if "\t" in text:

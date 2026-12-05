@@ -19,6 +19,9 @@ jobs:
   build-and-package:
     name: Build Release (${{ matrix.arch }})
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: UniversalVoiceTyping
     strategy:
       fail-fast: false
       matrix:
@@ -65,7 +68,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-assets-${{ matrix.arch }}
-          path: dist/packages/*
+          path: UniversalVoiceTyping/dist/packages/*
           if-no-files-found: error
 
   publish-release:

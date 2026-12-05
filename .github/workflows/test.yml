@@ -14,6 +14,9 @@ jobs:
   validate-repo:
     name: Validate Manifest, XAML & Workflows
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: UniversalVoiceTyping
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,6 +32,9 @@ jobs:
   test-windows-unit:
     name: C# Unit Tests (net48 / x64)
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: UniversalVoiceTyping
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -55,5 +61,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-results
-          path: TestResults/*.trx
+          path: UniversalVoiceTyping/TestResults/*.trx
           if-no-files-found: ignore
