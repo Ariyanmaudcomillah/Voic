@@ -1,5 +1,8 @@
 using System;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using UniversalVoiceTyping.App.LanguageManager;
 using UniversalVoiceTyping.App.Models;
 using UniversalVoiceTyping.App.Settings;
@@ -8,16 +11,33 @@ namespace UniversalVoiceTyping.App.Services
 {
     public sealed class DictationCoordinator
     {
+        private const float SpeechLevelThreshold = 0.035f;
+        private const double PhrasePauseMs = 700.0;
+        private const double MaxChunkDurationMs = 6500.0;
+
+        private static readonly Regex WhisperArtifactRegex = new Regex(
+            @"\[(?:BLANK_AUDIO|SILENCE|MUSIC|APPLAUSE|NOISE|INAUDIBLE|LAUGHTER)\]|\((?:blank audio|silence|music|applause|inaudible)\)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private readonly VoiceTypingEngineService _engine;
         private readonly AudioCaptureService _audio;
         private readonly ModelManagerService _modelManager;
         private readonly TextInsertionService _textInsertion;
         private readonly SettingsService _settingsService;
+        private readonly SemaphoreSlim _transcribeGate = new SemaphoreSlim(1, 1);
 
         private DictationState _state = DictationState.ModelNotReady;
         private string _statusMessage = "Checking speech model...";
         private string _lastRecognizedText = string.Empty;
         private bool _isBusy;
+        private volatile bool _isListeningActive;
+
+        private CancellationTokenSource? _liveSessionCts;
+        private long _sessionStartTicks;
+        private long _chunkStartTicks;
+        private long _lastSpeechTicks;
+        private volatile bool _hasSpeechInChunk;
+        private volatile bool _hasSpeechInSession;
 
         public event Action<DictationState, string>? StateChanged;
         public event Action<string>? LastRecognizedTextChanged;
@@ -39,7 +59,24 @@ namespace UniversalVoiceTyping.App.Services
             _textInsertion = textInsertion;
             _settingsService = settingsService;
 
+            _audio.InputLevelChanged += OnInputLevelChanged;
             _audio.CaptureErrorOccurred += OnCaptureErrorOccurred;
+        }
+
+        private void OnInputLevelChanged(float rms)
+        {
+            if (!_isListeningActive)
+            {
+                return;
+            }
+
+            if (rms >= SpeechLevelThreshold)
+            {
+                long now = DateTime.UtcNow.Ticks;
+                Interlocked.Exchange(ref _lastSpeechTicks, now);
+                _hasSpeechInChunk = true;
+                _hasSpeechInSession = true;
+            }
         }
 
         public bool RefreshModelReadiness(AppSettings settings)
@@ -70,7 +107,8 @@ namespace UniversalVoiceTyping.App.Services
                 return false;
             }
 
-            SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)} is ready to use (Offline)");
+            string formatSuffix = GetFormatLabel(settings);
+            SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready to use (Offline)");
             return true;
         }
 
@@ -80,7 +118,7 @@ namespace UniversalVoiceTyping.App.Services
 
             if (_state == DictationState.Listening)
             {
-                _ = StopAndTranscribeAsync(settings);
+                _ = StopAndTranscribeAsync(settings, autoStoppedSilence: false);
             }
             else
             {
@@ -97,22 +135,160 @@ namespace UniversalVoiceTyping.App.Services
                 return;
             }
 
+            CancelLiveMonitor();
+
             if (!_audio.StartDictationCapture(settings.SelectedMicrophoneId, out string err))
             {
                 SetState(DictationState.Error, err);
                 return;
             }
 
-            SetState(DictationState.Listening, $"Listening in {GetLanguageLabel(settings.SelectedLanguageCode)}... Click or press {settings.ToHotkeyBinding().DisplayText} to stop.");
+            long now = DateTime.UtcNow.Ticks;
+            Interlocked.Exchange(ref _sessionStartTicks, now);
+            Interlocked.Exchange(ref _chunkStartTicks, now);
+            Interlocked.Exchange(ref _lastSpeechTicks, now);
+            _hasSpeechInChunk = false;
+            _hasSpeechInSession = false;
+            _isListeningActive = true;
+
+            string formatSuffix = GetFormatLabel(settings);
+            string liveHint = settings.AutoLiveDictation
+                ? $"Listening Live ({GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix})... Speak now — stops automatically on silence."
+                : $"Listening in {GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix}... Click or press {settings.ToHotkeyBinding().DisplayText} to stop.";
+
+            SetState(DictationState.Listening, liveHint);
+
+            if (settings.AutoLiveDictation)
+            {
+                _liveSessionCts = new CancellationTokenSource();
+                _ = RunLiveMonitorLoopAsync(settings, _liveSessionCts.Token);
+            }
         }
 
-        public async Task StopAndTranscribeAsync(AppSettings settings)
+        private async Task RunLiveMonitorLoopAsync(AppSettings settings, CancellationToken ct)
+        {
+            int timeoutSec = Math.Max(3, Math.Min(15, settings.SilenceTimeoutSeconds));
+            double silenceStopMs = timeoutSec * 1000.0;
+            double initialSilenceStopMs = Math.Max(silenceStopMs, 8000.0);
+
+            try
+            {
+                while (!ct.IsCancellationRequested && _isListeningActive)
+                {
+                    await Task.Delay(150, ct).ConfigureAwait(false);
+                    if (ct.IsCancellationRequested || !_isListeningActive)
+                    {
+                        break;
+                    }
+
+                    long now = DateTime.UtcNow.Ticks;
+                    double silenceMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _lastSpeechTicks)).TotalMilliseconds;
+                    double chunkAgeMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _chunkStartTicks)).TotalMilliseconds;
+                    double sessionAgeMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _sessionStartTicks)).TotalMilliseconds;
+
+                    // 1. Live phrase flush on natural speech pause or max chunk duration
+                    if (_hasSpeechInChunk && (silenceMs >= PhrasePauseMs || chunkAgeMs >= MaxChunkDurationMs))
+                    {
+                        _hasSpeechInChunk = false;
+                        Interlocked.Exchange(ref _chunkStartTicks, now);
+                        await ProcessLiveChunkAsync(settings, ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    // 2. Mobile-keyboard-style auto-stop after sustained silence
+                    bool reachedSilenceLimit = _hasSpeechInSession
+                        ? silenceMs >= silenceStopMs
+                        : sessionAgeMs >= initialSilenceStopMs;
+
+                    if (reachedSilenceLimit)
+                    {
+                        var disp = Application.Current?.Dispatcher;
+                        if (disp != null && !disp.HasShutdownStarted)
+                        {
+                            _ = disp.BeginInvoke(new Action(() =>
+                            {
+                                if (_state == DictationState.Listening && !_isBusy)
+                                {
+                                    _ = StopAndTranscribeAsync(settings, autoStoppedSilence: true);
+                                }
+                            }));
+                        }
+                        break;
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when user stops manually or app closes
+            }
+            catch (Exception ex)
+            {
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
+                {
+                    _ = disp.BeginInvoke(new Action(() =>
+                    {
+                        _isListeningActive = false;
+                        _engine.CancelCapture();
+                        SetState(DictationState.Error, $"Live voice loop error: {ex.Message}");
+                    }));
+                }
+            }
+        }
+
+        private async Task ProcessLiveChunkAsync(AppSettings settings, CancellationToken ct)
+        {
+            await _transcribeGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (ct.IsCancellationRequested || !_isListeningActive)
+                {
+                    return;
+                }
+
+                string langCode = string.IsNullOrWhiteSpace(settings.SelectedLanguageCode) ? "en" : settings.SelectedLanguageCode;
+                int threads = settings.InferenceThreads;
+                bool beam = settings.UseBeamSearch;
+
+                bool ok = _engine.TakeChunkAndTranscribe(langCode, threads, beam, out string text, out string err);
+                if (!ok)
+                {
+                    DispatchUi(() =>
+                    {
+                        if (_isListeningActive)
+                        {
+                            SetState(DictationState.Listening, err);
+                        }
+                    });
+                    return;
+                }
+
+                string cleaned = CleanRecognizedText(text);
+                if (string.IsNullOrEmpty(cleaned))
+                {
+                    return;
+                }
+
+                await InsertRecognizedPhraseAsync(cleaned, settings, keepListeningState: true).ConfigureAwait(false);
+            }
+            finally
+            {
+                _transcribeGate.Release();
+            }
+        }
+
+        public async Task StopAndTranscribeAsync(AppSettings settings, bool autoStoppedSilence = false)
         {
             if (_isBusy || _state != DictationState.Listening) return;
 
+            bool hadSpeechBeforeStop = _hasSpeechInSession;
             _isBusy = true;
-            SetState(DictationState.Processing, $"Recognizing {GetLanguageLabel(settings.SelectedLanguageCode)} offline...");
+            _isListeningActive = false;
+            CancelLiveMonitor();
 
+            SetState(DictationState.Processing, $"Finishing {GetLanguageLabel(settings.SelectedLanguageCode)} recognition...");
+
+            await _transcribeGate.WaitAsync().ConfigureAwait(true);
             try
             {
                 string langCode = string.IsNullOrWhiteSpace(settings.SelectedLanguageCode) ? "en" : settings.SelectedLanguageCode;
@@ -131,24 +307,21 @@ namespace UniversalVoiceTyping.App.Services
                     return;
                 }
 
-                if (string.IsNullOrWhiteSpace(result.text))
+                string cleaned = CleanRecognizedText(result.text);
+                if (string.IsNullOrEmpty(cleaned))
                 {
-                    SetState(DictationState.Idle, "No speech detected. Ready (Offline).");
+                    string idleMsg = autoStoppedSilence
+                        ? (hadSpeechBeforeStop
+                            ? "Stopped automatically after silence. Tap mic to speak again."
+                            : "No speech heard — stopped automatically. Tap mic to speak.")
+                        : (hadSpeechBeforeStop
+                            ? "Finished speaking. Ready (Offline)."
+                            : "No speech detected. Speak clearly and try again.");
+                    SetState(DictationState.Idle, idleMsg);
                     return;
                 }
 
-                string textToType = settings.AppendTrailingSpace ? result.text + " " : result.text;
-                _lastRecognizedText = result.text;
-                LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
-
-                var insertOutcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
-                if (!insertOutcome.Success)
-                {
-                    SetState(DictationState.Error, insertOutcome.ErrorMessage);
-                    return;
-                }
-
-                SetState(DictationState.Idle, $"Inserted via {insertOutcome.MethodUsed}. Ready (Offline).");
+                await InsertRecognizedPhraseAsync(cleaned, settings, keepListeningState: false).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
@@ -156,36 +329,145 @@ namespace UniversalVoiceTyping.App.Services
             }
             finally
             {
+                _transcribeGate.Release();
                 _isBusy = false;
             }
+        }
+
+        private async Task InsertRecognizedPhraseAsync(string cleanedUnicodeText, AppSettings settings, bool keepListeningState)
+        {
+            bool useBijoy = string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                            settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi;
+
+            string formatted = useBijoy
+                ? BengaliUnicodeToBijoyConverter.Convert(cleanedUnicodeText)
+                : cleanedUnicodeText;
+
+            string textToType = settings.AppendTrailingSpace ? formatted + " " : formatted;
+
+            var disp = Application.Current?.Dispatcher;
+            TextInsertionOutcome outcome = new TextInsertionOutcome { Success = true, MethodUsed = "None" };
+
+            if (disp != null && !disp.HasShutdownStarted)
+            {
+                await disp.InvokeAsync(() =>
+                {
+                    _lastRecognizedText = cleanedUnicodeText;
+                    LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
+                    outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+                });
+            }
+            else
+            {
+                _lastRecognizedText = cleanedUnicodeText;
+                LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
+                outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+            }
+
+            DispatchUi(() =>
+            {
+                if (!outcome.Success)
+                {
+                    if (keepListeningState && _isListeningActive)
+                    {
+                        SetState(DictationState.Listening, outcome.ErrorMessage);
+                    }
+                    else
+                    {
+                        SetState(DictationState.Error, outcome.ErrorMessage);
+                    }
+                    return;
+                }
+
+                string modeNote = useBijoy ? "Bijoy" : outcome.MethodUsed;
+                if (keepListeningState && _isListeningActive)
+                {
+                    SetState(DictationState.Listening, $"Typed ({modeNote}): {cleanedUnicodeText}");
+                }
+                else
+                {
+                    SetState(DictationState.Idle, $"Inserted via {modeNote}. Ready (Offline).");
+                }
+            });
         }
 
         public void StopIfActive(AppSettings settings)
         {
             if (_state == DictationState.Listening)
             {
-                _ = StopAndTranscribeAsync(settings);
+                _ = StopAndTranscribeAsync(settings, autoStoppedSilence: false);
+            }
+        }
+
+        public static string CleanRecognizedText(string? rawText)
+        {
+            if (string.IsNullOrWhiteSpace(rawText))
+            {
+                return string.Empty;
+            }
+
+            string cleaned = WhisperArtifactRegex.Replace(rawText, " ").Trim();
+            cleaned = Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
+
+            if (string.IsNullOrWhiteSpace(cleaned) ||
+                cleaned == "." || cleaned == ".." || cleaned == "..." || cleaned == "।")
+            {
+                return string.Empty;
+            }
+
+            return cleaned;
+        }
+
+        private void CancelLiveMonitor()
+        {
+            try
+            {
+                _liveSessionCts?.Cancel();
+                _liveSessionCts?.Dispose();
+            }
+            catch
+            {
+                // Ignore disposal races
+            }
+            finally
+            {
+                _liveSessionCts = null;
             }
         }
 
         private void OnCaptureErrorOccurred(int errorCode, string message)
         {
+            _isListeningActive = false;
+            CancelLiveMonitor();
+
             string displayMsg = string.IsNullOrWhiteSpace(message)
                 ? $"Microphone error (code {errorCode})."
                 : message;
 
-            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            DispatchUi(() =>
+            {
+                _engine.CancelCapture();
+                SetState(DictationState.Error, displayMsg);
+            });
+        }
+
+        private static void DispatchUi(Action action)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher != null && !dispatcher.HasShutdownStarted)
             {
-                dispatcher.BeginInvoke(new Action(() =>
+                if (dispatcher.CheckAccess())
                 {
-                    _engine.CancelCapture();
-                    SetState(DictationState.Error, displayMsg);
-                }));
+                    action();
+                }
+                else
+                {
+                    dispatcher.BeginInvoke(action);
+                }
             }
             else
             {
-                SetState(DictationState.Error, displayMsg);
+                action();
             }
         }
 
@@ -194,6 +476,16 @@ namespace UniversalVoiceTyping.App.Services
             _state = state;
             _statusMessage = message;
             StateChanged?.Invoke(state, message);
+        }
+
+        private static string GetFormatLabel(AppSettings settings)
+        {
+            if (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi)
+            {
+                return " • Bijoy";
+            }
+            return string.Empty;
         }
 
         public static string GetLanguageLabel(string code)

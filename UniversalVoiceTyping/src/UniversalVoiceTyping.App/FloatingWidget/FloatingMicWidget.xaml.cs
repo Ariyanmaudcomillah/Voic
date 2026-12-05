@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using UniversalVoiceTyping.App.Models;
 
 namespace UniversalVoiceTyping.App.FloatingWidget
@@ -27,8 +28,13 @@ namespace UniversalVoiceTyping.App.FloatingWidget
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr")]
         private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
+        private DictationState _currentState = DictationState.Idle;
+        private int _wavePhase;
+
         public event Action? ToggleDictationRequested;
+        public event Action? ToggleBijoyRequested;
         public event Action? OpenSettingsRequested;
+        public event Action? OpenAppRequested;
         public event Action? HideRequested;
         public event Action<double, double>? PositionChanged;
 
@@ -83,8 +89,9 @@ namespace UniversalVoiceTyping.App.FloatingWidget
             }
         }
 
-        public void UpdateState(DictationState state, string languageCode)
+        public void UpdateState(DictationState state, string languageCode, bool isBijoyMode, string statusSummary)
         {
+            _currentState = state;
             LanguageBadgeText.Text = languageCode switch
             {
                 "bn" => "বাংলা (bn)",
@@ -93,30 +100,119 @@ namespace UniversalVoiceTyping.App.FloatingWidget
                 _ => "English (en)"
             };
 
+            bool isBengali = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase);
+            FormatToggleBtn.Visibility = isBengali ? Visibility.Visible : Visibility.Collapsed;
+            if (isBengali)
+            {
+                FormatBadgeBorder.Background = new SolidColorBrush(isBijoyMode ? Color.FromRgb(236, 253, 245) : Colors.White);
+                FormatBadgeBorder.BorderBrush = new SolidColorBrush(isBijoyMode ? Color.FromRgb(16, 185, 129) : Color.FromRgb(191, 215, 251));
+                FormatBadgeText.Text = isBijoyMode ? "Bijoy" : "Unicode";
+                FormatBadgeText.Foreground = new SolidColorBrush(isBijoyMode ? Color.FromRgb(4, 120, 87) : Color.FromRgb(15, 84, 189));
+            }
+
+            string shortHint = string.IsNullOrWhiteSpace(statusSummary)
+                ? string.Empty
+                : (statusSummary.Length > 34 ? statusSummary.Substring(0, 31) + "..." : statusSummary);
+            SubtitleLine.ToolTip = statusSummary;
+
             switch (state)
             {
                 case DictationState.Listening:
-                    TitleLine.Text = "Listening...";
-                    SubtitleLine.Text = "Speak now • Click to Stop";
+                    TitleLine.Text = "Listening Live...";
+                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Speak now • Auto-stops" : shortHint;
+                    ApplyMicVisualStyle(
+                        Color.FromRgb(28, 200, 138),
+                        Color.FromRgb(13, 148, 100),
+                        Color.FromArgb(44, 16, 185, 129),
+                        Color.FromArgb(72, 16, 185, 129),
+                        showWaveBars: true);
                     break;
+
                 case DictationState.Processing:
                     TitleLine.Text = "Recognizing...";
                     SubtitleLine.Text = "Offline processing";
+                    ApplyMicVisualStyle(
+                        Color.FromRgb(59, 130, 246),
+                        Color.FromRgb(29, 78, 216),
+                        Color.FromArgb(26, 37, 99, 235),
+                        Color.FromArgb(40, 37, 99, 235),
+                        showWaveBars: false);
+                    UpdateAudioLevel(0f);
                     break;
+
                 case DictationState.ModelNotReady:
                     TitleLine.Text = "Model Needed";
-                    SubtitleLine.Text = "Download in Language Manager";
+                    SubtitleLine.Text = "Tap mic to download";
+                    ApplyMicVisualStyle(
+                        Color.FromRgb(245, 158, 11),
+                        Color.FromRgb(217, 119, 6),
+                        Color.FromArgb(26, 245, 158, 11),
+                        Color.FromArgb(40, 245, 158, 11),
+                        showWaveBars: false);
+                    UpdateAudioLevel(0f);
                     break;
+
                 case DictationState.Error:
-                    TitleLine.Text = "Attention";
-                    SubtitleLine.Text = "Check status in app";
+                    TitleLine.Text = "Tap Mic to Retry";
+                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Click here for details" : shortHint;
+                    ApplyMicVisualStyle(
+                        Color.FromRgb(239, 68, 68),
+                        Color.FromRgb(185, 28, 28),
+                        Color.FromArgb(28, 239, 68, 68),
+                        Color.FromArgb(44, 239, 68, 68),
+                        showWaveBars: false);
+                    UpdateAudioLevel(0f);
                     break;
+
                 default:
-                    TitleLine.Text = "Voice Typing";
-                    SubtitleLine.Text = "(Click to Start / Stop)";
+                    TitleLine.Text = "Tap Mic Once";
+                    SubtitleLine.Text = "Speak live • Auto-stops";
+                    ApplyMicVisualStyle(
+                        Color.FromRgb(32, 143, 255),
+                        Color.FromRgb(11, 99, 223),
+                        Color.FromArgb(26, 17, 125, 246),
+                        Color.FromArgb(40, 17, 125, 246),
+                        showWaveBars: false);
+                    UpdateAudioLevel(0f);
                     break;
             }
         }
+
+        private void ApplyMicVisualStyle(Color topColor, Color bottomColor, Color outerRing, Color innerRing, bool showWaveBars)
+        {
+            MicGradTop.Color = topColor;
+            MicGradBottom.Color = bottomColor;
+            WaveOuterRing.Fill = new SolidColorBrush(outerRing);
+            WaveInnerRing.Fill = new SolidColorBrush(innerRing);
+            MicGlyph.Visibility = showWaveBars ? Visibility.Collapsed : Visibility.Visible;
+            WaveBarsPanel.Visibility = showWaveBars ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void UpdateAudioLevel(float level)
+        {
+            double safe = _currentState == DictationState.Listening
+                ? Math.Max(0.06, Math.Min(1.0, double.IsNaN(level) || double.IsInfinity(level) ? 0.0 : level))
+                : 0.0;
+
+            _wavePhase = (_wavePhase + 1) % 6;
+            double ripple = _currentState == DictationState.Listening ? 0.04 * (_wavePhase % 3) : 0.0;
+
+            double outerS = _currentState == DictationState.Listening ? 1.04 + safe * 0.40 + ripple : 1.0;
+            WaveOuterScale.ScaleX = outerS;
+            WaveOuterScale.ScaleY = outerS;
+
+            double innerS = _currentState == DictationState.Listening ? 1.02 + safe * 0.24 + (ripple * 0.5) : 1.0;
+            WaveInnerScale.ScaleX = innerS;
+            WaveInnerScale.ScaleY = innerS;
+
+            WaveBar1.Height = ClampBar(8.0 + safe * (14.0 + (_wavePhase % 2 == 0 ? 4.0 : 0.0)));
+            WaveBar2.Height = ClampBar(10.0 + safe * (22.0 + (_wavePhase % 3 == 1 ? 5.0 : 0.0)));
+            WaveBar3.Height = ClampBar(12.0 + safe * (26.0 + (_wavePhase % 2 == 1 ? 4.0 : 0.0)));
+            WaveBar4.Height = ClampBar(10.0 + safe * (20.0 + (_wavePhase % 3 == 2 ? 5.0 : 0.0)));
+            WaveBar5.Height = ClampBar(8.0 + safe * (14.0 + (_wavePhase % 2 == 1 ? 3.0 : 0.0)));
+        }
+
+        private static double ClampBar(double h) => Math.Max(6.0, Math.Min(34.0, h));
 
         private void WidgetSurface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -137,6 +233,16 @@ namespace UniversalVoiceTyping.App.FloatingWidget
         private void MicToggleBtn_Click(object sender, RoutedEventArgs e)
         {
             ToggleDictationRequested?.Invoke();
+        }
+
+        private void FormatToggleBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleBijoyRequested?.Invoke();
+        }
+
+        private void StatusPill_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            OpenAppRequested?.Invoke();
         }
 
         private void OpenSettingsBtn_Click(object sender, RoutedEventArgs e)

@@ -178,6 +178,7 @@ bool WhisperSession::transcribe(
     wparams.print_realtime = false;
     wparams.print_timestamps = false;
     wparams.suppress_blank = true;
+    wparams.no_speech_thold = 0.6f;
 
     if (use_beam_search) {
         wparams.beam_search.beam_size = 3;

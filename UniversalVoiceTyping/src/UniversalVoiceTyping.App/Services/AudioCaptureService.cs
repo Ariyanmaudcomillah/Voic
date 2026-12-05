@@ -11,8 +11,11 @@ namespace UniversalVoiceTyping.App.Services
         private readonly NativeEngineInterop.UvtLevelCallback _activeLevelDelegate;
         private readonly NativeEngineInterop.UvtErrorCallback _activeErrorDelegate;
 
+        private volatile bool _isMicMonitoring;
+
         public event Action<float>? InputLevelChanged;
         public event Action<int, string>? CaptureErrorOccurred;
+        public event Action? MicTestStoppedAutomatically;
 
         public AudioCaptureService(VoiceTypingEngineService engine)
         {
@@ -38,6 +41,7 @@ namespace UniversalVoiceTyping.App.Services
         {
             try
             {
+                _isMicMonitoring = false;
                 string msg = NativeEngineInterop.DecodeUtf8Ptr(msgPtr);
                 CaptureErrorOccurred?.Invoke(code, msg);
             }
@@ -89,6 +93,12 @@ namespace UniversalVoiceTyping.App.Services
 
         public bool StartDictationCapture(string? deviceId, out string errorMessage)
         {
+            if (_isMicMonitoring)
+            {
+                StopMicrophoneTest();
+                MicTestStoppedAutomatically?.Invoke();
+            }
+
             if (!_engine.Initialize(out errorMessage))
             {
                 return false;
@@ -145,12 +155,14 @@ namespace UniversalVoiceTyping.App.Services
                 return false;
             }
 
+            _isMicMonitoring = true;
             errorMessage = string.Empty;
             return true;
         }
 
         public void StopMicrophoneTest()
         {
+            _isMicMonitoring = false;
             var lib = _engine.GetLibraryUnsafe();
             IntPtr handle = _engine.GetHandleUnsafe();
             if (lib != null && handle != IntPtr.Zero)

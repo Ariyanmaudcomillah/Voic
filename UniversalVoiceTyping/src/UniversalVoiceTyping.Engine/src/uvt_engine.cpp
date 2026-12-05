@@ -4,6 +4,7 @@
 #include "whisper_session.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -128,6 +129,21 @@ UVT_API int32_t UVT_CALL uvt_start_capture(
     return rc;
 }
 
+static bool has_speech_energy(const std::vector<float>& pcm) {
+    if (pcm.size() < 4800) { // < 0.30s at 16kHz
+        return false;
+    }
+    double sum_sq = 0.0;
+    float peak = 0.0f;
+    for (float s : pcm) {
+        float a = s < 0.0f ? -s : s;
+        if (a > peak) peak = a;
+        sum_sq += static_cast<double>(s) * static_cast<double>(s);
+    }
+    double rms = std::sqrt(sum_sq / static_cast<double>(pcm.size()));
+    return (peak >= 0.012f) && (rms >= 0.0035);
+}
+
 UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(
     UvtEngineHandle* handle,
     const char* language_code,
@@ -149,6 +165,61 @@ UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(
     if (!handle->whisper.is_loaded()) {
         write_err(err_buf, err_buf_len, "Speech model is not loaded.");
         return UVT_ERR_MODEL_NOT_LOADED;
+    }
+
+    if (!has_speech_energy(pcm)) {
+        out_text_utf8[0] = '\0';
+        write_err(err_buf, err_buf_len, "");
+        return UVT_OK;
+    }
+
+    std::string utf8_text;
+    std::string err;
+    if (!handle->whisper.transcribe(pcm.data(), static_cast<int>(pcm.size()), language_code, threads, use_beam_search != 0, utf8_text, err)) {
+        write_err(err_buf, err_buf_len, err);
+        return UVT_ERR_TRANSCRIBE;
+    }
+
+    if (static_cast<int32_t>(utf8_text.size() + 1) > out_text_cap) {
+        write_err(err_buf, err_buf_len, "Output text buffer too small.");
+        return UVT_ERR_BUFFER_TOO_SMALL;
+    }
+
+    if (!utf8_text.empty()) {
+        std::memcpy(out_text_utf8, utf8_text.data(), utf8_text.size());
+    }
+    out_text_utf8[utf8_text.size()] = '\0';
+    write_err(err_buf, err_buf_len, "");
+    return UVT_OK;
+}
+
+UVT_API int32_t UVT_CALL uvt_take_chunk_and_transcribe(
+    UvtEngineHandle* handle,
+    const char* language_code,
+    int32_t threads,
+    int32_t use_beam_search,
+    char* out_text_utf8,
+    int32_t out_text_cap,
+    char* err_buf,
+    int32_t err_buf_len) {
+
+    if (!handle || !out_text_utf8 || out_text_cap <= 0) {
+        write_err(err_buf, err_buf_len, "Invalid arguments passed to take_chunk_and_transcribe.");
+        return UVT_ERR_INVALID_ARG;
+    }
+
+    std::vector<float> pcm;
+    handle->capture.take_recorded_chunk(pcm);
+
+    if (!handle->whisper.is_loaded()) {
+        write_err(err_buf, err_buf_len, "Speech model is not loaded.");
+        return UVT_ERR_MODEL_NOT_LOADED;
+    }
+
+    if (!has_speech_energy(pcm)) {
+        out_text_utf8[0] = '\0';
+        write_err(err_buf, err_buf_len, "");
+        return UVT_OK;
     }
 
     std::string utf8_text;

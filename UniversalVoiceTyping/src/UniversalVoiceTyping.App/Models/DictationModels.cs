@@ -18,6 +18,12 @@ namespace UniversalVoiceTyping.App.Models
         ClipboardPastePreserve
     }
 
+    public enum BengaliOutputMode
+    {
+        Unicode = 0,
+        BijoyAnsi = 1
+    }
+
     public sealed class AudioInputDevice
     {
         public string Id { get; set; } = string.Empty;

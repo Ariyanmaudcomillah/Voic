@@ -195,6 +195,49 @@ namespace UniversalVoiceTyping.App.Services
             }
         }
 
+        public bool TakeChunkAndTranscribe(
+            string languageCode,
+            int threads,
+            bool useBeamSearch,
+            out string recognizedText,
+            out string errorMessage)
+        {
+            recognizedText = string.Empty;
+            lock (_sync)
+            {
+                if (!IsInitialized)
+                {
+                    errorMessage = "Native speech engine is not initialized.";
+                    return false;
+                }
+
+                byte[] textBuf = new byte[65536];
+                byte[] errBuf = new byte[512];
+                int rc = _library!.TakeChunkAndTranscribe(
+                    _handle,
+                    languageCode,
+                    Math.Max(1, threads),
+                    useBeamSearch ? 1 : 0,
+                    textBuf,
+                    textBuf.Length,
+                    errBuf,
+                    errBuf.Length);
+
+                if (rc != NativeEngineInterop.UVT_OK)
+                {
+                    string nativeErr = NativeEngineInterop.DecodeUtf8Buffer(errBuf);
+                    errorMessage = string.IsNullOrWhiteSpace(nativeErr)
+                        ? $"Speech recognition failed (error {rc})."
+                        : nativeErr;
+                    return false;
+                }
+
+                recognizedText = NativeEngineInterop.DecodeUtf8Buffer(textBuf).Trim();
+                errorMessage = string.Empty;
+                return true;
+            }
+        }
+
         public void CancelCapture()
         {
             lock (_sync)

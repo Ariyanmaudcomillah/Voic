@@ -37,6 +37,9 @@ namespace UniversalVoiceTyping.Tests
                 var freshDefaults = svc.Load();
                 Assert.IsFalse(freshDefaults.MinimizeToTray);
                 Assert.IsFalse(freshDefaults.HasCompletedFirstLaunch);
+                Assert.IsTrue(freshDefaults.AutoLiveDictation);
+                Assert.AreEqual(6, freshDefaults.SilenceTimeoutSeconds);
+                Assert.AreEqual(BengaliOutputMode.Unicode, freshDefaults.BengaliOutputMode);
 
                 var s = new AppSettings
                 {

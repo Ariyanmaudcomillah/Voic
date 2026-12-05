@@ -100,12 +100,14 @@ namespace UniversalVoiceTyping.App.ViewModels
         private string _hotkeyStatusMessage = string.Empty;
         private bool _hasHotkeyError;
         private string _languageManagerMessage = string.Empty;
+        private string _practicePadText = string.Empty;
         private CancellationTokenSource? _downloadCts;
 
         public event Action? ReplayWelcomeRequested;
         public event Action<bool>? FloatingWidgetVisibilityChanged;
         public event Action<bool>? FloatingWidgetTopmostChanged;
         public event Action? TrayStateRefreshRequested;
+        public event Action<float>? LiveAudioLevelForwarded;
 
         public ObservableCollection<LanguageItemViewModel> Languages { get; } = new ObservableCollection<LanguageItemViewModel>();
         public ObservableCollection<ModelTierViewModel> Models { get; } = new ObservableCollection<ModelTierViewModel>();
@@ -115,6 +117,11 @@ namespace UniversalVoiceTyping.App.ViewModels
         public RelayCommand NavigateCommand { get; }
         public RelayCommand ToggleDictationCommand { get; }
         public RelayCommand SelectLanguageCommand { get; }
+        public RelayCommand ToggleBijoyModeCommand { get; }
+        public RelayCommand SetBanglaUnicodeCommand { get; }
+        public RelayCommand SetBanglaBijoyCommand { get; }
+        public RelayCommand CopyPracticePadCommand { get; }
+        public RelayCommand ClearPracticePadCommand { get; }
         public RelayCommand DownloadOrRetryModelCommand { get; }
         public RelayCommand CancelDownloadCommand { get; }
         public RelayCommand ActivateModelCommand { get; }
@@ -148,6 +155,11 @@ namespace UniversalVoiceTyping.App.ViewModels
             NavigateCommand = new RelayCommand(p => { if (p is string page) ActivePage = page; });
             ToggleDictationCommand = new RelayCommand(() => _coordinator.ToggleDictation(_settings));
             SelectLanguageCommand = new RelayCommand(p => { if (p is string code) SelectLanguage(code); });
+            ToggleBijoyModeCommand = new RelayCommand(ToggleBijoyOutputMode);
+            SetBanglaUnicodeCommand = new RelayCommand(() => IsBijoyMode = false);
+            SetBanglaBijoyCommand = new RelayCommand(() => IsBijoyMode = true);
+            CopyPracticePadCommand = new RelayCommand(CopyPracticePad);
+            ClearPracticePadCommand = new RelayCommand(() => PracticePadText = string.Empty);
             DownloadOrRetryModelCommand = new RelayCommand(p => { if (p is ModelTierViewModel m) _ = DownloadModelAsync(m); });
             CancelDownloadCommand = new RelayCommand(() => _downloadCts?.Cancel());
             ActivateModelCommand = new RelayCommand(p => { if (p is ModelTierViewModel m) ActivateModel(m); });
@@ -170,6 +182,10 @@ namespace UniversalVoiceTyping.App.ViewModels
                     {
                         DictationState = state;
                         StatusMessage = msg;
+                        if (state != DictationState.Listening)
+                        {
+                            InputLevel = 0f;
+                        }
                         TrayStateRefreshRequested?.Invoke();
                     }));
                 }
@@ -189,7 +205,25 @@ namespace UniversalVoiceTyping.App.ViewModels
                 var disp = Application.Current?.Dispatcher;
                 if (disp != null && !disp.HasShutdownStarted)
                 {
-                    disp.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => InputLevel = lvl));
+                    disp.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+                    {
+                        InputLevel = lvl;
+                        LiveAudioLevelForwarded?.Invoke(lvl);
+                    }));
+                }
+            };
+
+            _audio.MicTestStoppedAutomatically += () =>
+            {
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
+                {
+                    disp.BeginInvoke(new Action(() =>
+                    {
+                        IsMicTesting = false;
+                        InputLevel = 0f;
+                        MicStatusMessage = "Microphone test paused for voice typing.";
+                    }));
                 }
             };
 
@@ -273,10 +307,10 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         public string DictationButtonTitle => _dictationState switch
         {
-            DictationState.Listening => "Listening... Click to Stop",
-            DictationState.Processing => "Recognizing Speech Offline...",
+            DictationState.Listening => _settings.AutoLiveDictation ? "Listening Live... Speak Now" : "Listening... Click to Stop",
+            DictationState.Processing => "Finishing Recognition...",
             DictationState.ModelNotReady => "Download Speech Model First",
-            _ => "Click to Start Voice Typing"
+            _ => _settings.AutoLiveDictation ? "Tap Once for Live Voice Typing" : "Click to Start Voice Typing"
         };
 
         public string StatusMessage
@@ -291,10 +325,43 @@ namespace UniversalVoiceTyping.App.ViewModels
             set => SetProperty(ref _lastRecognizedText, value);
         }
 
+        public string PracticePadText
+        {
+            get => _practicePadText;
+            set => SetProperty(ref _practicePadText, value);
+        }
+
         public float InputLevel
         {
             get => _inputLevel;
-            set => SetProperty(ref _inputLevel, value);
+            set
+            {
+                if (SetProperty(ref _inputLevel, value))
+                {
+                    OnPropertyChanged(nameof(MicWaveInnerScale));
+                    OnPropertyChanged(nameof(MicWaveOuterScale));
+                    OnPropertyChanged(nameof(WaveBar1Height));
+                    OnPropertyChanged(nameof(WaveBar2Height));
+                    OnPropertyChanged(nameof(WaveBar3Height));
+                    OnPropertyChanged(nameof(WaveBar4Height));
+                    OnPropertyChanged(nameof(WaveBar5Height));
+                }
+            }
+        }
+
+        public double MicWaveInnerScale => _dictationState == DictationState.Listening ? 1.0 + Math.Min(0.26, _inputLevel * 0.34) : 1.0;
+        public double MicWaveOuterScale => _dictationState == DictationState.Listening ? 1.0 + Math.Min(0.45, _inputLevel * 0.58) : 1.0;
+        public double WaveBar1Height => ComputeWaveBarHeight(0.55);
+        public double WaveBar2Height => ComputeWaveBarHeight(0.88);
+        public double WaveBar3Height => ComputeWaveBarHeight(1.00);
+        public double WaveBar4Height => ComputeWaveBarHeight(0.82);
+        public double WaveBar5Height => ComputeWaveBarHeight(0.58);
+
+        private double ComputeWaveBarHeight(double weight)
+        {
+            if (_dictationState != DictationState.Listening) return 6.0;
+            double level = Math.Max(0.10, Math.Min(1.0, _inputLevel));
+            return 6.0 + level * 22.0 * weight;
         }
 
         public bool IsMicTesting
@@ -454,6 +521,70 @@ namespace UniversalVoiceTyping.App.ViewModels
             }
         }
 
+        public bool IsBengaliSelected => string.Equals(_settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase);
+
+        public BengaliOutputMode SelectedBengaliOutputMode
+        {
+            get => _settings.BengaliOutputMode;
+            set
+            {
+                if (_settings.BengaliOutputMode != value)
+                {
+                    _settings.BengaliOutputMode = value;
+                    _settingsService.Save(_settings);
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(IsBijoyMode));
+                    OnPropertyChanged(nameof(BengaliFormatBadgeText));
+                    _coordinator.RefreshModelReadiness(_settings);
+                    TrayStateRefreshRequested?.Invoke();
+                }
+            }
+        }
+
+        public bool IsBijoyMode
+        {
+            get => _settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi;
+            set => SelectedBengaliOutputMode = value ? BengaliOutputMode.BijoyAnsi : BengaliOutputMode.Unicode;
+        }
+
+        public string BengaliFormatBadgeText => IsBijoyMode ? "Bijoy (SutonnyMJ)" : "Unicode";
+
+        public IReadOnlyList<BengaliOutputMode> BengaliOutputModes { get; } = new[]
+        {
+            BengaliOutputMode.Unicode,
+            BengaliOutputMode.BijoyAnsi
+        };
+
+        public bool AutoLiveDictation
+        {
+            get => _settings.AutoLiveDictation;
+            set
+            {
+                if (_settings.AutoLiveDictation != value)
+                {
+                    _settings.AutoLiveDictation = value;
+                    _settingsService.Save(_settings);
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(DictationButtonTitle));
+                }
+            }
+        }
+
+        public int SilenceTimeoutSeconds
+        {
+            get => _settings.SilenceTimeoutSeconds;
+            set
+            {
+                int clamped = Math.Max(3, Math.Min(15, value));
+                if (_settings.SilenceTimeoutSeconds != clamped)
+                {
+                    _settings.SilenceTimeoutSeconds = clamped;
+                    _settingsService.Save(_settings);
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         public string ModelStorageDirectory
         {
             get => _settings.ModelStorageDirectory;
@@ -532,8 +663,34 @@ namespace UniversalVoiceTyping.App.ViewModels
 
             OnPropertyChanged(nameof(SelectedLanguageCode));
             OnPropertyChanged(nameof(SelectedLanguageDisplay));
+            OnPropertyChanged(nameof(IsBengaliSelected));
             _coordinator.RefreshModelReadiness(_settings);
             TrayStateRefreshRequested?.Invoke();
+        }
+
+        public void ToggleBijoyOutputMode()
+        {
+            IsBijoyMode = !IsBijoyMode;
+        }
+
+        private void CopyPracticePad()
+        {
+            try
+            {
+                string source = !string.IsNullOrEmpty(PracticePadText) ? PracticePadText : LastRecognizedText;
+                if (string.IsNullOrEmpty(source)) return;
+                string toCopy = (IsBengaliSelected && IsBijoyMode)
+                    ? BengaliUnicodeToBijoyConverter.Convert(source)
+                    : source;
+                Clipboard.SetText(toCopy, TextDataFormat.UnicodeText);
+                StatusMessage = IsBengaliSelected && IsBijoyMode
+                    ? "Copied in Bijoy ANSI format (ready to paste in SutonnyMJ)!"
+                    : "Copied recognized text to clipboard!";
+            }
+            catch
+            {
+                // Ignore transient clipboard locks
+            }
         }
 
         public void RefreshLanguageAndModelStates()

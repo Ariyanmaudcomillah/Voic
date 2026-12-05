@@ -30,6 +30,7 @@ public:
 
     void stop(std::vector<float>* out_pcm16k);
     void cancel();
+    void take_recorded_chunk(std::vector<float>& out_pcm16k);
     bool is_running() const { return running_.load(); }
 
 private:

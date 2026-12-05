@@ -197,6 +197,7 @@ namespace UniversalVoiceTyping.App
                 if (_floatingWidget != null) _floatingWidget.Topmost = topmost;
             };
             _mainViewModel.TrayStateRefreshRequested += SyncTrayAndWidget;
+            _mainViewModel.LiveAudioLevelForwarded += lvl => _floatingWidget?.UpdateAudioLevel(lvl);
             _mainViewModel.ReplayWelcomeRequested += () => ShowWelcomeWindow(isFirstLaunch: false);
 
             SyncTrayAndWidget();
@@ -262,8 +263,19 @@ namespace UniversalVoiceTyping.App
             _floatingWidget = new FloatingMicWidget();
             _floatingWidget.Topmost = settings.FloatingWidgetAlwaysOnTop;
             _floatingWidget.RestorePosition(settings.FloatingWidgetLeft, settings.FloatingWidgetTop);
-            _floatingWidget.ToggleDictationRequested += () => _coordinator?.ToggleDictation(_mainViewModel!.CurrentSettings);
+            _floatingWidget.ToggleDictationRequested += () =>
+            {
+                if (_mainViewModel == null || _coordinator == null) return;
+                if (_mainViewModel.DictationState == Models.DictationState.ModelNotReady)
+                {
+                    ShowMainWindow("LanguageManager");
+                    return;
+                }
+                _coordinator.ToggleDictation(_mainViewModel.CurrentSettings);
+            };
+            _floatingWidget.ToggleBijoyRequested += () => _mainViewModel?.ToggleBijoyOutputMode();
             _floatingWidget.OpenSettingsRequested += () => ShowMainWindow("Settings");
+            _floatingWidget.OpenAppRequested += () => ShowMainWindow("Home");
             _floatingWidget.HideRequested += () =>
             {
                 if (_mainViewModel != null)
@@ -283,7 +295,11 @@ namespace UniversalVoiceTyping.App
         {
             if (_mainViewModel == null) return;
             _trayService?.UpdateState(_mainViewModel.DictationState, _mainViewModel.SelectedLanguageCode, _mainViewModel.StatusMessage);
-            _floatingWidget?.UpdateState(_mainViewModel.DictationState, _mainViewModel.SelectedLanguageCode);
+            _floatingWidget?.UpdateState(
+                _mainViewModel.DictationState,
+                _mainViewModel.SelectedLanguageCode,
+                _mainViewModel.IsBijoyMode,
+                _mainViewModel.StatusMessage);
         }
 
         private void ShowWelcomeWindow(bool isFirstLaunch)

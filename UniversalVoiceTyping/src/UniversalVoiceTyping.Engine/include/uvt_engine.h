@@ -103,6 +103,16 @@ UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(
     char* err_buf,
     int32_t err_buf_len);
 
+UVT_API int32_t UVT_CALL uvt_take_chunk_and_transcribe(
+    UvtEngineHandle* handle,
+    const char* language_code,
+    int32_t threads,
+    int32_t use_beam_search,
+    char* out_text_utf8,
+    int32_t out_text_cap,
+    char* err_buf,
+    int32_t err_buf_len);
+
 UVT_API int32_t UVT_CALL uvt_cancel_capture(UvtEngineHandle* handle);
 
 UVT_API int32_t UVT_CALL uvt_transcribe_pcm16k(

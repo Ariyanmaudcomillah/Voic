@@ -71,6 +71,15 @@ namespace UniversalVoiceTyping.App.Settings
         [DataMember]
         public bool AppendTrailingSpace { get; set; } = true;
 
+        [DataMember]
+        public BengaliOutputMode BengaliOutputMode { get; set; } = BengaliOutputMode.Unicode;
+
+        [DataMember]
+        public bool AutoLiveDictation { get; set; } = true;
+
+        [DataMember]
+        public int SilenceTimeoutSeconds { get; set; } = 6;
+
         public static string GetDefaultModelDirectory()
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

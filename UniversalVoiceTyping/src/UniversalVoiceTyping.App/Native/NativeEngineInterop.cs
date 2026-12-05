@@ -100,6 +100,17 @@ namespace UniversalVoiceTyping.App.Native
             int errBufLen);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate int FnTakeChunkAndTranscribe(
+            IntPtr handle,
+            [MarshalAs(UnmanagedType.LPStr)] string languageCode,
+            int threads,
+            int useBeamSearch,
+            byte[] outTextUtf8,
+            int outTextCap,
+            byte[] errBuf,
+            int errBufLen);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate int FnCancelCapture(IntPtr handle);
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
@@ -159,6 +170,7 @@ namespace UniversalVoiceTyping.App.Native
             public FnIsModelLoaded IsModelLoaded { get; }
             public FnStartCapture StartCapture { get; }
             public FnStopCaptureAndTranscribe StopCaptureAndTranscribe { get; }
+            public FnTakeChunkAndTranscribe TakeChunkAndTranscribe { get; }
             public FnCancelCapture CancelCapture { get; }
             public FnStartMicMonitor StartMicMonitor { get; }
             public FnStopMicMonitor StopMicMonitor { get; }
@@ -176,6 +188,7 @@ namespace UniversalVoiceTyping.App.Native
                 IsModelLoaded = GetDelegate<FnIsModelLoaded>("uvt_is_model_loaded");
                 StartCapture = GetDelegate<FnStartCapture>("uvt_start_capture");
                 StopCaptureAndTranscribe = GetDelegate<FnStopCaptureAndTranscribe>("uvt_stop_capture_and_transcribe");
+                TakeChunkAndTranscribe = GetDelegate<FnTakeChunkAndTranscribe>("uvt_take_chunk_and_transcribe");
                 CancelCapture = GetDelegate<FnCancelCapture>("uvt_cancel_capture");
                 StartMicMonitor = GetDelegate<FnStartMicMonitor>("uvt_start_mic_monitor");
                 StopMicMonitor = GetDelegate<FnStopMicMonitor>("uvt_stop_mic_monitor");

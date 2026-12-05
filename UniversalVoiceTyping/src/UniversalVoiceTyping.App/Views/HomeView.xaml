@@ -8,17 +8,19 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Upper Section: Hero Mic Control (Left) + Language Card Grid (Right) -->
+        <!-- Upper Section: Hero Mic Control (Left) + Language & Format Card (Right) -->
         <Grid Grid.Row="0" VerticalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.05*"/>
                 <ColumnDefinition Width="1.25*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Hero Microphone Button -->
+            <!-- Hero Microphone Button with Live Wave Rings & Waveform -->
             <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,14,0">
-                <Button Command="{Binding ToggleDictationCommand}"
-                        Width="172" Height="172"
+                <Button x:Name="HeroMicButton"
+                        Command="{Binding ToggleDictationCommand}"
+                        Click="HeroMicButton_Click"
+                        Width="176" Height="176"
                         Cursor="Hand"
                         Background="Transparent"
                         BorderThickness="0"
@@ -26,9 +28,17 @@
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Grid>
-                                <Ellipse Width="172" Height="172" Fill="#12117DF6"/>
-                                <Ellipse Width="150" Height="150" Fill="#22117DF6"/>
-                                <Ellipse x:Name="CoreCircle" Width="128" Height="128">
+                                <Ellipse x:Name="OuterWave" Width="154" Height="154" Fill="#14117DF6" RenderTransformOrigin="0.5,0.5">
+                                    <Ellipse.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding MicWaveOuterScale}" ScaleY="{Binding MicWaveOuterScale}"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                                <Ellipse x:Name="InnerWave" Width="140" Height="140" Fill="#24117DF6" RenderTransformOrigin="0.5,0.5">
+                                    <Ellipse.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding MicWaveInnerScale}" ScaleY="{Binding MicWaveInnerScale}"/>
+                                    </Ellipse.RenderTransform>
+                                </Ellipse>
+                                <Ellipse x:Name="CoreCircle" Width="126" Height="126">
                                     <Ellipse.Fill>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                             <GradientStop Color="#2494FF" Offset="0"/>
@@ -39,16 +49,30 @@
                                         <DropShadowEffect Color="#0B5ED7" Opacity="0.32" BlurRadius="18" ShadowDepth="4"/>
                                     </Ellipse.Effect>
                                 </Ellipse>
-                                <Path Data="M12,2 A3,3 0 0,1 15,5 V11 A3,3 0 0,1 9,11 V5 A3,3 0 0,1 12,2 Z M7,10 A1,1 0 0,0 5,10 A7,7 0 0,0 11,16.92 V20 H8 A1,1 0 0,0 8,22 H16 A1,1 0 0,0 16,20 H13 V16.92 A7,7 0 0,0 19,10 A1,1 0 0,0 17,10 A5,5 0 0,1 7,10 Z"
+                                <Path x:Name="HeroMicGlyph"
+                                      Data="M12,2 A3,3 0 0,1 15,5 V11 A3,3 0 0,1 9,11 V5 A3,3 0 0,1 12,2 Z M7,10 A1,1 0 0,0 5,10 A7,7 0 0,0 11,16.92 V20 H8 A1,1 0 0,0 8,22 H16 A1,1 0 0,0 16,20 H13 V16.92 A7,7 0 0,0 19,10 A1,1 0 0,0 17,10 A5,5 0 0,1 7,10 Z"
                                       Fill="White"
-                                      Width="46"
-                                      Height="56"
+                                      Width="44"
+                                      Height="54"
                                       Stretch="Uniform"
                                       HorizontalAlignment="Center"
                                       VerticalAlignment="Center"/>
+                                <StackPanel x:Name="HeroWaveBars"
+                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Visibility="Collapsed">
+                                    <Border Width="6" Height="{Binding WaveBar1Height}" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center"/>
+                                    <Border Width="6" Height="{Binding WaveBar2Height}" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center"/>
+                                    <Border Width="6" Height="{Binding WaveBar3Height}" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center"/>
+                                    <Border Width="6" Height="{Binding WaveBar4Height}" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center"/>
+                                    <Border Width="6" Height="{Binding WaveBar5Height}" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center"/>
+                                </StackPanel>
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsListening}" Value="True">
+                                    <Setter TargetName="OuterWave" Property="Fill" Value="#1A10B981"/>
+                                    <Setter TargetName="InnerWave" Property="Fill" Value="#3010B981"/>
                                     <Setter TargetName="CoreCircle" Property="Fill">
                                         <Setter.Value>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -57,6 +81,8 @@
                                             </LinearGradientBrush>
                                         </Setter.Value>
                                     </Setter>
+                                    <Setter TargetName="HeroMicGlyph" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="HeroWaveBars" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -64,26 +90,26 @@
                 </Button>
 
                 <TextBlock Text="{Binding DictationButtonTitle}"
-                           FontSize="17"
+                           FontSize="16.5"
                            FontWeight="Bold"
                            Foreground="#0F2547"
                            HorizontalAlignment="Center"
                            TextAlignment="Center"
-                           Margin="0,12,0,6"/>
+                           Margin="0,8,0,5"/>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <TextBlock Text="Or press"
-                               FontSize="12.5"
+                               FontSize="12"
                                Foreground="#2557A7"
                                VerticalAlignment="Center"
-                               Margin="0,0,8,0"/>
+                               Margin="0,0,7,0"/>
                     <Border Background="White"
                             BorderBrush="#CFDFF5"
                             BorderThickness="1"
                             CornerRadius="6"
                             Padding="9,3">
                         <TextBlock Text="{Binding HotkeyDisplay}"
-                                   FontSize="12.5"
+                                   FontSize="12"
                                    FontWeight="SemiBold"
                                    Foreground="#13294B"/>
                     </Border>
@@ -93,24 +119,77 @@
                 <ProgressBar Value="{Binding InputLevel, Mode=OneWay}"
                              Maximum="1.0"
                              Height="6"
-                             Width="180"
-                             Margin="0,10,0,0"
-                             Foreground="#117DF6"
+                             Width="190"
+                             Margin="0,8,0,0"
+                             Foreground="#10B981"
                              Background="#DCE8FA"
                              Visibility="{Binding IsListening, Converter={StaticResource BoolToVis}}"/>
             </StackPanel>
 
-            <!-- Select Language Card -->
-            <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="18">
+            <!-- Select Language & Output Format Card -->
+            <Border Grid.Column="1" Style="{StaticResource SurfaceCardStyle}" Padding="16">
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                        <TextBlock Text="🌐" FontSize="18" Foreground="#117DF6" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="Select Language"
-                                   FontSize="17"
-                                   FontWeight="Bold"
-                                   Foreground="#0F2547"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                            <TextBlock Text="🌐" FontSize="17" Foreground="#117DF6" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Select Language"
+                                       FontSize="16.5"
+                                       FontWeight="Bold"
+                                       Foreground="#0F2547"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <!-- Unicode vs Bijoy (SutonnyMJ) Quick Switcher for Bangla -->
+                        <StackPanel DockPanel.Dock="Right"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    Visibility="{Binding IsBengaliSelected, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Unicode"
+                                    Command="{Binding SetBanglaUnicodeCommand}"
+                                    Padding="9,3"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Cursor="Hand"
+                                    Margin="0,0,4,0">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Background" Value="#FFFFFF"/>
+                                        <Setter Property="Foreground" Value="#2A4A75"/>
+                                        <Setter Property="BorderBrush" Value="#C7DAF5"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBijoyMode}" Value="False">
+                                                <Setter Property="Background" Value="#0F54BD"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="BorderBrush" Value="#0F54BD"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Bijoy (SutonnyMJ)"
+                                    Command="{Binding SetBanglaBijoyCommand}"
+                                    Padding="9,3"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Cursor="Hand">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Background" Value="#FFFFFF"/>
+                                        <Setter Property="Foreground" Value="#2A4A75"/>
+                                        <Setter Property="BorderBrush" Value="#C7DAF5"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBijoyMode}" Value="True">
+                                                <Setter Property="Background" Value="#059669"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="BorderBrush" Value="#059669"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </DockPanel>
 
                     <ItemsControl ItemsSource="{Binding Languages}">
                         <ItemsControl.ItemsPanel>
@@ -120,7 +199,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Margin="5"
+                                <Button Margin="4"
                                         Command="{Binding DataContext.SelectLanguageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding Code}"
                                         Cursor="Hand"
@@ -133,14 +212,14 @@
                                                     BorderBrush="#D3E2F6"
                                                     BorderThickness="1.2"
                                                     CornerRadius="10"
-                                                    Padding="12,11">
+                                                    Padding="11,9">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Border x:Name="Badge"
-                                                            Width="32" Height="26"
+                                                            Width="32" Height="25"
                                                             CornerRadius="6"
                                                             Background="#EBF3FF"
                                                             VerticalAlignment="Center"
-                                                            Margin="0,0,10,0">
+                                                            Margin="0,0,9,0">
                                                         <TextBlock x:Name="BadgeTxt"
                                                                    Text="{Binding ScriptBadge}"
                                                                    FontSize="11"
@@ -152,12 +231,12 @@
                                                     <StackPanel VerticalAlignment="Center">
                                                         <TextBlock x:Name="NativeTxt"
                                                                    Text="{Binding NativeName}"
-                                                                   FontSize="15"
+                                                                   FontSize="14.5"
                                                                    FontWeight="Bold"
                                                                    Foreground="#0F2547"/>
                                                         <TextBlock x:Name="EnglishTxt"
                                                                    Text="{Binding EnglishName, StringFormat=({0})}"
-                                                                   FontSize="11.5"
+                                                                   FontSize="11"
                                                                    Foreground="#506A8E"/>
                                                     </StackPanel>
                                                 </StackPanel>
@@ -183,12 +262,12 @@
                     </ItemsControl>
 
                     <!-- Status Banner -->
-                    <Border Margin="5,12,5,0"
+                    <Border Margin="4,10,4,0"
                             Background="#F2F7FF"
                             BorderBrush="#D9E8FC"
                             BorderThickness="1"
                             CornerRadius="10"
-                            Padding="11,9">
+                            Padding="10,8">
                         <DockPanel>
                             <Ellipse DockPanel.Dock="Left"
                                      Width="12" Height="12"
@@ -214,7 +293,7 @@
                                     CommandParameter="LanguageManager"
                                     Visibility="{Binding IsModelReadyOffline, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
                             <TextBlock Text="{Binding StatusMessage}"
-                                       FontSize="12"
+                                       FontSize="11.5"
                                        FontWeight="SemiBold"
                                        Foreground="#1A4B2E"
                                        TextWrapping="Wrap"
@@ -225,75 +304,87 @@
             </Border>
         </Grid>
 
-        <!-- Last Recognized Preview Strip (if non-empty) -->
+        <!-- Quick Live Test Pad (Receives live voice typing inside app & lets users copy Unicode or Bijoy) -->
         <Border Grid.Row="1"
-                Margin="0,8,0,10"
+                Margin="0,6,0,8"
                 Background="White"
                 BorderBrush="#D7E5F8"
                 BorderThickness="1"
                 CornerRadius="10"
-                Padding="12,8"
-                Visibility="{Binding LastRecognizedText, Converter={StaticResource StrNotEmptyToVis}}">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Left"
-                           Text="Last Recognized:"
-                           FontSize="11.5"
-                           FontWeight="SemiBold"
-                           Foreground="#2557A7"
-                           Margin="0,0,8,0"/>
-                <TextBlock Text="{Binding LastRecognizedText}"
-                           FontSize="12"
-                           Foreground="#0F2547"
-                           TextTrimming="CharacterEllipsis"/>
-            </DockPanel>
+                Padding="11,8">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,5">
+                    <TextBlock DockPanel.Dock="Left"
+                               Text="Quick Live Pad (এখানে বা Word/Notepad-এ সরাসরি ভয়েস টাইপ করুন)"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="#2557A7"
+                               VerticalAlignment="Center"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Copy" Style="{StaticResource SecondaryButtonStyle}" Padding="9,2" FontSize="11" Margin="0,0,6,0" Command="{Binding CopyPracticePadCommand}"/>
+                        <Button Content="Clear" Style="{StaticResource SecondaryButtonStyle}" Padding="9,2" FontSize="11" Command="{Binding ClearPracticePadCommand}"/>
+                    </StackPanel>
+                </DockPanel>
+                <TextBox x:Name="PracticePadBox"
+                         Text="{Binding PracticePadText, UpdateSourceTrigger=PropertyChanged}"
+                         Height="48"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         FontSize="12.5"
+                         Padding="7,5"
+                         BorderBrush="#DCE7F7"
+                         BorderThickness="1"
+                         Background="#FAFCFF"/>
+            </StackPanel>
         </Border>
 
         <!-- Bottom 4 Feature Cards -->
-        <UniformGrid Grid.Row="2" Columns="4" Margin="0,6,0,0">
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,8,0" Padding="10,10">
+        <UniformGrid Grid.Row="2" Columns="4" Margin="0,2,0,0">
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="0,0,8,0" Padding="10,9">
                 <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="⚡" FontSize="15" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="⚡" FontSize="14" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Works Offline" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
-                        <TextBlock Text="No Internet Needed" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
+                        <TextBlock Text="Works Offline" FontSize="11.5" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="No Internet Needed" FontSize="10" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="10,10">
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="10,9">
                 <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="🪶" FontSize="15" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="🪶" FontSize="14" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Lightweight" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
-                        <TextBlock Text="Low Resource" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
+                        <TextBlock Text="Live &amp; Auto-Stop" FontSize="11.5" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="Tap Mic Once" FontSize="10" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="10,10">
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="4,0,4,0" Padding="10,9">
                 <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E8F7EE" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="🛡" FontSize="15" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="#E8F7EE" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="🛡" FontSize="14" Foreground="#16A34A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Privacy First" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
-                        <TextBlock Text="Your Data is Safe" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
+                        <TextBlock Text="Unicode + Bijoy" FontSize="11.5" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="Auto Convert" FontSize="10" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <Border Style="{StaticResource SurfaceCardStyle}" Margin="8,0,0,0" Padding="10,10">
+            <Border Style="{StaticResource SurfaceCardStyle}" Margin="8,0,0,0" Padding="10,9">
                 <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="∞" FontSize="17" FontWeight="Bold" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="15" Background="#E9F2FF" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="∞" FontSize="16" FontWeight="Bold" Foreground="#117DF6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="One-Time Download" FontSize="12" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
-                        <TextBlock Text="Use Forever" FontSize="10.5" Foreground="#4E688D" TextWrapping="Wrap"/>
+                        <TextBlock Text="Privacy First" FontSize="11.5" FontWeight="Bold" Foreground="#0F2547" TextWrapping="Wrap"/>
+                        <TextBlock Text="100% Local CPU" FontSize="10" Foreground="#4E688D" TextWrapping="Wrap"/>
                     </StackPanel>
                 </DockPanel>
             </Border>

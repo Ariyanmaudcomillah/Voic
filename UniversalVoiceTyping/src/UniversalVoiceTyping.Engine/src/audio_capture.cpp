@@ -312,6 +312,16 @@ void AudioCapture::cancel() {
     pcm16k_buffer_.clear();
 }
 
+void AudioCapture::take_recorded_chunk(std::vector<float>& out_pcm16k) {
+    out_pcm16k.clear();
+    std::lock_guard<std::mutex> lock(buffer_mutex_);
+    if (!pcm16k_buffer_.empty()) {
+        out_pcm16k = std::move(pcm16k_buffer_);
+        pcm16k_buffer_.clear();
+        pcm16k_buffer_.reserve(16000 * 10);
+    }
+}
+
 float AudioCapture::compute_rms(const float* samples, size_t count) {
     if (!samples || count == 0) return 0.0f;
     double sum_sq = 0.0;
