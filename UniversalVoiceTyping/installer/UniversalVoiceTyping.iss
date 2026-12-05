@@ -26,8 +26,8 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 MinVersion=6.1sp1
 #if MyArch == "x64"
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
 #endif
 SetupIconFile=..\src\UniversalVoiceTyping.App\Assets\Icons\app-icon.ico
 UninstallDisplayIcon={app}\UniversalVoiceTyping.exe

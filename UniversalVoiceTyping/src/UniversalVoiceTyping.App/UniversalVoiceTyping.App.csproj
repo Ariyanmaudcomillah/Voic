@@ -45,9 +45,6 @@
     <Resource Include="Assets\DeveloperPortrait\developer-portrait.jpg" />
     <Resource Include="Assets\Images\app-logo.png" />
     <Resource Include="Assets\Icons\app-icon.ico" />
-    <Content Include="Assets\Icons\app-icon.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
     <Content Include="Assets\Icons\tray-idle.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

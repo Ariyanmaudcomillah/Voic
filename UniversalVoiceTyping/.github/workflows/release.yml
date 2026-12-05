@@ -58,7 +58,7 @@ jobs:
 
       - name: Package Release (${{ matrix.arch }})
         shell: pwsh
-        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "${{ steps.ver.outputs.version }}"
+        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "${{ steps.ver.outputs.version }}" -RequireInstaller
 
       - name: Upload Staged Release Assets
         if: success()

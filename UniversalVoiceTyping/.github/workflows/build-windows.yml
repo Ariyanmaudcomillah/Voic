@@ -1,4 +1,4 @@
-name: Build Windows Desktop App
+name: Build Windows Desktop App (.exe)
 
 on:
   push:
@@ -10,9 +10,10 @@ on:
       architecture:
         description: "Target architecture"
         required: true
-        default: "x64"
+        default: "all"
         type: choice
         options:
+          - all
           - x64
           - x86
       whisper_tag:
@@ -26,7 +27,7 @@ permissions:
 
 jobs:
   build-windows:
-    name: Build (${{ matrix.arch }})
+    name: Build .exe (${{ matrix.arch }})
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -37,46 +38,60 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Skip non-selected architecture on manual dispatch
-        if: github.event_name == 'workflow_dispatch' && inputs.architecture != matrix.arch
-        run: Write-Host "Skipping ${{ matrix.arch }} (requested ${{ inputs.architecture }})"
+      - name: Check architecture filter
+        id: filter
+        shell: pwsh
+        run: |
+          $run = $true
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.architecture }}" -ne "all" -and "${{ inputs.architecture }}" -ne "${{ matrix.arch }}") {
+            $run = $false
+          }
+          "should_run=$($run.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Setup .NET SDK
-        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        if: steps.filter.outputs.should_run == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
 
       - name: Install Inno Setup 6
-        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+        if: steps.filter.outputs.should_run == 'true'
         shell: pwsh
         run: choco install innosetup -y --no-progress
 
-      - name: Fetch whisper.cpp (${{ inputs.whisper_tag || 'v1.6.2' }})
-        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+      - name: Fetch whisper.cpp
+        if: steps.filter.outputs.should_run == 'true'
         shell: pwsh
         run: |
           $tag = "${{ inputs.whisper_tag }}"
           if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v1.6.2" }
           .\scripts\fetch-whisper-cpp.ps1 -Tag $tag
 
-      - name: Build C++ Native Engines (SSE2 + AVX2) & C# WPF App
-        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+      - name: Build C++ Native Engines (SSE2 + AVX2) & C# WPF App (.exe)
+        if: steps.filter.outputs.should_run == 'true'
         shell: pwsh
         run: .\scripts\build-all.ps1 -Arch ${{ matrix.arch }} -Configuration Release -SkipTests
 
-      - name: Package Portable ZIP and Inno Setup Installer
-        if: github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch
+      - name: Package Setup Installer (.exe) and Portable ZIP
+        if: steps.filter.outputs.should_run == 'true'
         shell: pwsh
-        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "1.0.0"
+        run: .\scripts\package-release.ps1 -Arch ${{ matrix.arch }} -Version "1.0.0" -RequireInstaller
 
-      - name: Upload Build Artifacts (${{ matrix.arch }})
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.architecture == matrix.arch)
+      - name: Upload Setup Installer (.exe) & Portable ZIP (${{ matrix.arch }})
+        if: success() && steps.filter.outputs.should_run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: UniversalVoiceTyping-${{ matrix.arch }}
+          name: UniversalVoiceTyping-Installer-and-ZIP-${{ matrix.arch }}
           path: |
             dist/packages/*${{ matrix.arch }}*
+          if-no-files-found: error
+
+      - name: Upload Compiled App Folder (${{ matrix.arch }})
+        if: success() && steps.filter.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UniversalVoiceTyping-Portable-Folder-${{ matrix.arch }}
+          path: dist/${{ matrix.arch }}/Release/App/
           if-no-files-found: error
 
       - name: Upload Build Logs on Failure
