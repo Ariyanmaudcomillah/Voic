@@ -6,6 +6,8 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <vector>
 
@@ -38,6 +40,107 @@ std::string trim_whitespace(const std::string& s) {
     if (start == std::string::npos) return {};
     size_t end = s.find_last_not_of(" \t\r\n");
     return s.substr(start, end - start + 1);
+}
+
+// Decode strict valid UTF-8 codepoints, dropping any truncated/malformed trailing byte sequences
+std::vector<uint32_t> decode_valid_utf8(const std::string& s, std::string& clean_utf8_out) {
+    clean_utf8_out.clear();
+    std::vector<uint32_t> cps;
+    size_t i = 0;
+    const size_t n = s.size();
+    while (i < n) {
+        uint8_t b0 = static_cast<uint8_t>(s[i]);
+        uint32_t cp = 0;
+        size_t len = 0;
+        if (b0 < 0x80) {
+            cp = b0;
+            len = 1;
+        } else if ((b0 & 0xE0) == 0xC0 && i + 1 < n) {
+            uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+            if ((b1 & 0xC0) == 0x80) {
+                cp = ((b0 & 0x1F) << 6) | (b1 & 0x3F);
+                len = (cp >= 0x80) ? 2 : 0;
+            }
+        } else if ((b0 & 0xF0) == 0xE0 && i + 2 < n) {
+            uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+            uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+            if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) {
+                cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+                len = (cp >= 0x800 && !(cp >= 0xD800 && cp <= 0xDFFF)) ? 3 : 0;
+            }
+        } else if ((b0 & 0xF8) == 0xF0 && i + 3 < n) {
+            uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+            uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+            uint8_t b3 = static_cast<uint8_t>(s[i + 3]);
+            if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80) {
+                cp = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+                len = (cp >= 0x10000 && cp <= 0x10FFFF) ? 4 : 0;
+            }
+        }
+
+        if (len == 0) {
+            ++i; // Skip malformed byte instead of emitting U+FFFD
+            continue;
+        }
+        if (cp != 0xFFFD) {
+            cps.push_back(cp);
+            clean_utf8_out.append(s, i, len);
+        }
+        i += len;
+    }
+    return cps;
+}
+
+bool is_bengali_combining_only_mark(uint32_t cp) {
+    return (cp >= 0x0981 && cp <= 0x0983) || // ঁ, ং, ঃ
+           (cp >= 0x09BC && cp <= 0x09CD) || // Nukta, vowel signs, Hasanta
+           cp == 0x09D7;
+}
+
+bool is_hallucinated_repetition(const std::vector<uint32_t>& cps) {
+    if (cps.empty()) return true;
+
+    std::vector<uint32_t> non_space;
+    non_space.reserve(cps.size());
+    size_t mark_count = 0;
+    for (uint32_t cp : cps) {
+        if (cp == ' ' || cp == '\t' || cp == '\r' || cp == '\n') continue;
+        non_space.push_back(cp);
+        if (is_bengali_combining_only_mark(cp)) {
+            ++mark_count;
+        }
+    }
+
+    if (non_space.empty()) return true;
+    // Reject output made solely of Bengali diacritics/Chandrabindu (e.g. "ঁঁঁ...")
+    if (mark_count == non_space.size()) return true;
+
+    // Reject 4+ consecutive identical non-digit characters (classic Whisper byte-token loop)
+    size_t run = 1;
+    for (size_t i = 1; i < non_space.size(); ++i) {
+        if (non_space[i] == non_space[i - 1]) {
+            ++run;
+            bool is_digit = (non_space[i] >= '0' && non_space[i] <= '9') ||
+                            (non_space[i] >= 0x09E6 && non_space[i] <= 0x09EF);
+            if (!is_digit && run >= 4) {
+                return true;
+            }
+        } else {
+            run = 1;
+        }
+    }
+
+    // Reject long gibberish with <= 2 distinct characters
+    if (non_space.size() >= 6) {
+        std::vector<uint32_t> uniq = non_space;
+        std::sort(uniq.begin(), uniq.end());
+        uniq.erase(std::unique(uniq.begin(), uniq.end()), uniq.end());
+        if (uniq.size() <= 2) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 } // namespace
@@ -153,23 +256,52 @@ bool WhisperSession::transcribe(
         return true; // Nothing recorded
     }
 
-    // Pad audio shorter than 1.0s (16000 samples) because Whisper expects >= 1s segments,
-    // and gently boost quiet laptop microphones into Whisper's reliable dynamic range.
-    float peak = 0.0f;
+    // 1. VAD silence trimming: strip leading/trailing ambient silence so Whisper never hallucinates on room noise
+    constexpr float kVadThresh = 0.008f;
+    int first_active = -1;
+    int last_active = -1;
     for (int i = 0; i < sample_count; ++i) {
         float a = pcm16k[i] < 0.0f ? -pcm16k[i] : pcm16k[i];
+        if (a >= kVadThresh) {
+            if (first_active < 0) first_active = i;
+            last_active = i;
+        }
+    }
+
+    if (first_active < 0 || last_active < first_active) {
+        return true; // Pure silence/ambient noise
+    }
+
+    int trim_start = std::max(0, first_active - 1600);
+    int trim_end = std::min(sample_count, last_active + 1600);
+    int trimmed_len = trim_end - trim_start;
+    if (trimmed_len < 2400) { // < 150ms of active window
+        return true;
+    }
+
+    double sum_sq = 0.0;
+    float peak = 0.0f;
+    for (int i = trim_start; i < trim_end; ++i) {
+        float s = pcm16k[i];
+        float a = s < 0.0f ? -s : s;
         if (a > peak) peak = a;
+        sum_sq += static_cast<double>(s) * static_cast<double>(s);
+    }
+    double rms = std::sqrt(sum_sq / static_cast<double>(trimmed_len));
+    if (peak < 0.010f || rms < 0.0022) {
+        return true; // Sub-speech background hum
     }
 
+    // 2. Mild gain normalization ONLY for real speech (capped at 3.5x so background static isn't amplified)
     float gain = 1.0f;
-    if (peak > 0.001f && peak < 0.25f) {
-        gain = std::min(12.0f, 0.55f / peak);
+    if (peak < 0.30f) {
+        gain = std::min(3.5f, 0.40f / peak);
     }
 
-    int target_len = std::max(16000, sample_count);
+    int target_len = std::max(16000, trimmed_len);
     std::vector<float> prepared(static_cast<size_t>(target_len), 0.0f);
-    for (int i = 0; i < sample_count; ++i) {
-        float v = pcm16k[i] * gain;
+    for (int i = 0; i < trimmed_len; ++i) {
+        float v = pcm16k[trim_start + i] * gain;
         if (v > 0.95f) v = 0.95f;
         else if (v < -0.95f) v = -0.95f;
         prepared[static_cast<size_t>(i)] = v;
@@ -186,15 +318,21 @@ bool WhisperSession::transcribe(
     wparams.language = (language_code && *language_code) ? language_code : "en";
     wparams.detect_language = false;
     wparams.no_context = true;
-    wparams.single_segment = false;
+    wparams.no_timestamps = true;
+    wparams.single_segment = (trimmed_len <= 16000 * 4);
+    wparams.max_tokens = 64; // Hard cap stops 224-token repetition loops (e.g. Bengali ঁঁঁ...)
+    wparams.audio_ctx = (audio_len <= 16000 * 8) ? 512 : 0; // ~3x faster Encoder for <8s live chunks
     wparams.print_special = false;
     wparams.print_progress = false;
     wparams.print_realtime = false;
     wparams.print_timestamps = false;
     wparams.suppress_blank = true;
-    wparams.no_speech_thold = 0.85f;
+    wparams.suppress_nst = true;
+    wparams.no_speech_thold = 0.60f;
+    wparams.entropy_thold = 2.40f;
+    wparams.logprob_thold = -1.00f;
     wparams.temperature = 0.0f;
-    wparams.temperature_inc = 0.0f; // Prevent 6x fallback retry loop that freezes low-power CPUs
+    wparams.temperature_inc = 0.0f; // Single deterministic pass keeps CPU responsive
 
     if (use_beam_search) {
         wparams.beam_search.beam_size = 2;
@@ -211,8 +349,13 @@ bool WhisperSession::transcribe(
     for (int i = 0; i < n_segments; ++i) {
         const char* seg_text = whisper_full_get_segment_text(ctx_, i);
         if (seg_text && *seg_text) {
-            if (!combined.empty()) combined += ' ';
-            combined += trim_whitespace(seg_text);
+            std::string trimmed = trim_whitespace(seg_text);
+            std::string valid_utf8;
+            auto cps = decode_valid_utf8(trimmed, valid_utf8);
+            if (!valid_utf8.empty() && !is_hallucinated_repetition(cps)) {
+                if (!combined.empty()) combined += ' ';
+                combined += valid_utf8;
+            }
         }
     }
 

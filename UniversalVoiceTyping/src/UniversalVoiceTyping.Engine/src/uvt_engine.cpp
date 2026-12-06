@@ -141,7 +141,7 @@ static bool has_speech_energy(const std::vector<float>& pcm) {
         sum_sq += static_cast<double>(s) * static_cast<double>(s);
     }
     double rms = std::sqrt(sum_sq / static_cast<double>(pcm.size()));
-    return (peak >= 0.0035f) && (rms >= 0.0008);
+    return (peak >= 0.008f) && (rms >= 0.0018);
 }
 
 UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(

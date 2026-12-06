@@ -33,11 +33,14 @@ namespace UniversalVoiceTyping.Tests
         }
 
         [TestMethod]
-        public void CleanRecognizedText_FiltersWhisperSilenceArtifacts()
+        public void CleanRecognizedText_FiltersWhisperSilenceAndBengaliRepetitionArtifacts()
         {
             Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("[BLANK_AUDIO]"));
             Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("  (silence) ... "));
+            Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("ঁঁঁঁঁঁঁ\uFFFD"));
+            Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("ঁংঃ"));
             Assert.AreEqual("আমি বাংলায় বলছি", DictationCoordinator.CleanRecognizedText("আমি [Music] বাংলায় বলছি"));
+            Assert.AreEqual("আমি বাংলায় কথা বলছি", DictationCoordinator.CleanRecognizedText("আমি বাংলায় কথা বলছি\uFFFD"));
         }
     }
 }

@@ -101,7 +101,26 @@ namespace UniversalVoiceTyping.App.Settings
             if (string.IsNullOrWhiteSpace(s.SelectedLanguageCode)) s.SelectedLanguageCode = "bn";
             if (string.IsNullOrWhiteSpace(s.SelectedModelId)) s.SelectedModelId = "whisper-small";
             if (string.IsNullOrWhiteSpace(s.ModelStorageDirectory)) s.ModelStorageDirectory = AppSettings.GetDefaultModelDirectory();
-            if (s.InferenceThreads <= 0) s.InferenceThreads = Math.Max(1, Math.Min(4, Environment.ProcessorCount));
+
+            if (s.SettingsSchemaVersion < 2)
+            {
+                if (s.SilenceTimeoutSeconds <= 0 || s.SilenceTimeoutSeconds == 6)
+                {
+                    s.SilenceTimeoutSeconds = 3;
+                }
+
+                int safeDefault = AppSettings.GetSafeDefaultThreads();
+                if (s.InferenceThreads <= 0 || s.InferenceThreads > safeDefault)
+                {
+                    s.InferenceThreads = safeDefault;
+                }
+
+                s.SettingsSchemaVersion = 2;
+            }
+
+            if (s.InferenceThreads <= 0) s.InferenceThreads = AppSettings.GetSafeDefaultThreads();
+            if (s.SilenceTimeoutSeconds < 2) s.SilenceTimeoutSeconds = 3;
+            if (s.SilenceTimeoutSeconds > 10) s.SilenceTimeoutSeconds = 10;
             if (s.UnicodeKeystrokeDelayMs < 0) s.UnicodeKeystrokeDelayMs = 1;
             if (s.HotkeyVirtualKey <= 0)
             {

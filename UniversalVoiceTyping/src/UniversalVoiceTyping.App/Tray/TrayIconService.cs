@@ -23,6 +23,11 @@ namespace UniversalVoiceTyping.App.Tray
         private Icon? _processingIcon;
         private Icon? _errorIcon;
 
+        private Icon? _lastAssignedIcon;
+        private DictationState? _lastState;
+        private string? _lastLang;
+        private string? _lastTooltip;
+
         public event Action? StartRequested;
         public event Action? StopRequested;
         public event Action<string>? LanguageSelected;
@@ -95,13 +100,21 @@ namespace UniversalVoiceTyping.App.Tray
 
         public void UpdateState(DictationState state, string selectedLanguageCode, string statusSummary)
         {
-            _langBn.Checked = selectedLanguageCode == "bn";
-            _langAr.Checked = selectedLanguageCode == "ar";
-            _langEn.Checked = selectedLanguageCode == "en";
-            _langUr.Checked = selectedLanguageCode == "ur";
+            if (_lastLang != selectedLanguageCode)
+            {
+                _langBn.Checked = selectedLanguageCode == "bn";
+                _langAr.Checked = selectedLanguageCode == "ar";
+                _langEn.Checked = selectedLanguageCode == "en";
+                _langUr.Checked = selectedLanguageCode == "ur";
+                _lastLang = selectedLanguageCode;
+            }
 
-            _startItem.Enabled = state == DictationState.Idle || state == DictationState.Error;
-            _stopItem.Enabled = state == DictationState.Listening;
+            if (_lastState != state)
+            {
+                _startItem.Enabled = state == DictationState.Idle || state == DictationState.Error;
+                _stopItem.Enabled = state == DictationState.Listening;
+                _lastState = state;
+            }
 
             Icon? targetIcon = state switch
             {
@@ -111,14 +124,15 @@ namespace UniversalVoiceTyping.App.Tray
                 DictationState.ModelNotReady => _errorIcon,
                 _ => _idleIcon
             };
-            if (targetIcon != null)
+            if (targetIcon != null && !ReferenceEquals(targetIcon, _lastAssignedIcon))
             {
                 _notifyIcon.Icon = targetIcon;
+                _lastAssignedIcon = targetIcon;
             }
 
             string prefix = state switch
             {
-                DictationState.Listening => "Listening",
+                DictationState.Listening => "Listening Live",
                 DictationState.Processing => "Recognizing...",
                 DictationState.Error => "Error",
                 DictationState.ModelNotReady => "Offline Model Missing",
@@ -126,12 +140,17 @@ namespace UniversalVoiceTyping.App.Tray
             };
 
             string tooltip = $"Universal Voice Typing — {prefix}";
-            if (!string.IsNullOrWhiteSpace(statusSummary))
+            if (state != DictationState.Listening && !string.IsNullOrWhiteSpace(statusSummary))
             {
                 string combined = $"{tooltip}: {statusSummary}";
                 tooltip = combined.Length > 63 ? combined.Substring(0, 60) + "..." : combined;
             }
-            _notifyIcon.Text = tooltip;
+
+            if (!string.Equals(_lastTooltip, tooltip, StringComparison.Ordinal))
+            {
+                _notifyIcon.Text = tooltip;
+                _lastTooltip = tooltip;
+            }
         }
 
         public void ShowBalloon(string title, string message, ToolTipIcon icon = ToolTipIcon.Info)

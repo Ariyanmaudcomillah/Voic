@@ -56,7 +56,7 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="Auto-Stop Silence:" VerticalAlignment="Center" FontSize="12.5" Foreground="#13294B"/>
-                        <Slider Grid.Column="1" Minimum="3" Maximum="15" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding SilenceTimeoutSeconds}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" Minimum="2" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding SilenceTimeoutSeconds}" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="2" Text="{Binding SilenceTimeoutSeconds, StringFormat={}{0} seconds of silence}" VerticalAlignment="Center" Margin="10,0,0,0" FontWeight="SemiBold" Foreground="#0F54BD"/>
                     </Grid>
                     <Grid Margin="0,0,0,10">

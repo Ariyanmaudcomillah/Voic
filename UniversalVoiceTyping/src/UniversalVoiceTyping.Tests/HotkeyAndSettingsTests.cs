@@ -38,7 +38,8 @@ namespace UniversalVoiceTyping.Tests
                 Assert.IsFalse(freshDefaults.MinimizeToTray);
                 Assert.IsFalse(freshDefaults.HasCompletedFirstLaunch);
                 Assert.IsTrue(freshDefaults.AutoLiveDictation);
-                Assert.AreEqual(6, freshDefaults.SilenceTimeoutSeconds);
+                Assert.AreEqual(3, freshDefaults.SilenceTimeoutSeconds);
+                Assert.AreEqual(2, freshDefaults.SettingsSchemaVersion);
                 Assert.AreEqual(BengaliOutputMode.Unicode, freshDefaults.BengaliOutputMode);
                 if (Environment.ProcessorCount > 1)
                 {
@@ -63,11 +64,19 @@ namespace UniversalVoiceTyping.Tests
                 Assert.IsFalse(loaded.ShowFloatingWidget);
                 Assert.AreEqual(420, loaded.FloatingWidgetLeft);
 
+                // Legacy v1 settings JSON (no SettingsSchemaVersion) migrates 6s -> 3s and clamps high CPU threads
+                File.WriteAllText(tempFile, "{\"SelectedLanguageCode\":\"bn\",\"SilenceTimeoutSeconds\":6,\"InferenceThreads\":16}");
+                var migrated = svc.Load();
+                Assert.AreEqual(3, migrated.SilenceTimeoutSeconds);
+                Assert.AreEqual(2, migrated.SettingsSchemaVersion);
+                Assert.IsTrue(migrated.InferenceThreads <= AppSettings.GetSafeDefaultThreads());
+
                 // Corrupt JSON and confirm safe fallback
                 File.WriteAllText(tempFile, "{ invalid json !!!");
                 var recovered = svc.Load();
                 Assert.AreEqual("bn", recovered.SelectedLanguageCode);
                 Assert.AreEqual("whisper-small", recovered.SelectedModelId);
+                Assert.AreEqual(3, recovered.SilenceTimeoutSeconds);
             }
             finally
             {

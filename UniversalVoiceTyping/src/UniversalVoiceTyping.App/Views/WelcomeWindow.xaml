@@ -29,9 +29,13 @@
                         Background="White">
                     <Ellipse>
                         <Ellipse.Fill>
-                            <ImageBrush ImageSource="pack://application:,,,/Assets/DeveloperPortrait/developer-portrait.jpg"
-                                        Stretch="UniformToFill"
-                                        RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <ImageBrush Stretch="UniformToFill"
+                                        RenderOptions.BitmapScalingMode="HighQuality">
+                                <ImageBrush.ImageSource>
+                                    <BitmapImage UriSource="pack://application:,,,/Assets/DeveloperPortrait/developer-portrait.jpg"
+                                                 DecodePixelWidth="280"/>
+                                </ImageBrush.ImageSource>
+                            </ImageBrush>
                         </Ellipse.Fill>
                     </Ellipse>
                 </Border>

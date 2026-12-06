@@ -102,6 +102,7 @@ namespace UniversalVoiceTyping.App.ViewModels
         private string _languageManagerMessage = string.Empty;
         private string _practicePadText = string.Empty;
         private int _lastLevelTick;
+        private float _lastEmittedLevel;
         private CancellationTokenSource? _downloadCts;
 
         public event Action? ReplayWelcomeRequested;
@@ -219,11 +220,13 @@ namespace UniversalVoiceTyping.App.ViewModels
             _audio.InputLevelChanged += lvl =>
             {
                 int tick = Environment.TickCount;
-                if (lvl > 0.001f && unchecked(tick - _lastLevelTick) < 55)
+                bool isResetZero = lvl <= 0.001f && _lastEmittedLevel > 0.001f;
+                if (!isResetZero && (unchecked(tick - _lastLevelTick) < 85 || Math.Abs(lvl - _lastEmittedLevel) < 0.025f))
                 {
                     return;
                 }
                 _lastLevelTick = tick;
+                _lastEmittedLevel = lvl;
 
                 var disp = Application.Current?.Dispatcher;
                 if (disp != null && !disp.HasShutdownStarted)
@@ -379,28 +382,28 @@ namespace UniversalVoiceTyping.App.ViewModels
                 {
                     OnPropertyChanged(nameof(MicWaveInnerScale));
                     OnPropertyChanged(nameof(MicWaveOuterScale));
-                    OnPropertyChanged(nameof(WaveBar1Height));
-                    OnPropertyChanged(nameof(WaveBar2Height));
-                    OnPropertyChanged(nameof(WaveBar3Height));
-                    OnPropertyChanged(nameof(WaveBar4Height));
-                    OnPropertyChanged(nameof(WaveBar5Height));
+                    OnPropertyChanged(nameof(WaveBar1Scale));
+                    OnPropertyChanged(nameof(WaveBar2Scale));
+                    OnPropertyChanged(nameof(WaveBar3Scale));
+                    OnPropertyChanged(nameof(WaveBar4Scale));
+                    OnPropertyChanged(nameof(WaveBar5Scale));
                 }
             }
         }
 
         public double MicWaveInnerScale => _dictationState == DictationState.Listening ? 1.0 + Math.Min(0.26, _inputLevel * 0.34) : 1.0;
         public double MicWaveOuterScale => _dictationState == DictationState.Listening ? 1.0 + Math.Min(0.45, _inputLevel * 0.58) : 1.0;
-        public double WaveBar1Height => ComputeWaveBarHeight(0.55);
-        public double WaveBar2Height => ComputeWaveBarHeight(0.88);
-        public double WaveBar3Height => ComputeWaveBarHeight(1.00);
-        public double WaveBar4Height => ComputeWaveBarHeight(0.82);
-        public double WaveBar5Height => ComputeWaveBarHeight(0.58);
+        public double WaveBar1Scale => ComputeWaveBarScale(0.55);
+        public double WaveBar2Scale => ComputeWaveBarScale(0.88);
+        public double WaveBar3Scale => ComputeWaveBarScale(1.00);
+        public double WaveBar4Scale => ComputeWaveBarScale(0.82);
+        public double WaveBar5Scale => ComputeWaveBarScale(0.58);
 
-        private double ComputeWaveBarHeight(double weight)
+        private double ComputeWaveBarScale(double weight)
         {
-            if (_dictationState != DictationState.Listening) return 6.0;
-            double level = Math.Max(0.10, Math.Min(1.0, _inputLevel));
-            return 6.0 + level * 22.0 * weight;
+            if (_dictationState != DictationState.Listening) return 0.22;
+            double level = Math.Max(0.12, Math.Min(1.0, _inputLevel));
+            return Math.Min(1.0, 0.22 + (level * 0.78 * weight));
         }
 
         public bool IsMicTesting
@@ -614,7 +617,7 @@ namespace UniversalVoiceTyping.App.ViewModels
             get => _settings.SilenceTimeoutSeconds;
             set
             {
-                int clamped = Math.Max(3, Math.Min(15, value));
+                int clamped = Math.Max(2, Math.Min(10, value));
                 if (_settings.SilenceTimeoutSeconds != clamped)
                 {
                     _settings.SilenceTimeoutSeconds = clamped;

@@ -11,13 +11,16 @@ namespace UniversalVoiceTyping.App.Services
 {
     public sealed class DictationCoordinator
     {
-        private const float SpeechLevelThreshold = 0.012f;
-        private const double PhrasePauseMs = 650.0;
-        private const double MaxChunkDurationMs = 5000.0;
+        private const float SpeechLevelThreshold = 0.015f;
+        private const double PhrasePauseMs = 280.0;
+        private const double MaxChunkDurationMs = 1800.0;
+        private const double MinChunkDurationForPauseFlushMs = 450.0;
 
         private static readonly Regex WhisperArtifactRegex = new Regex(
             @"\[(?:BLANK_AUDIO|SILENCE|MUSIC|APPLAUSE|NOISE|INAUDIBLE|LAUGHTER)\]|\((?:blank audio|silence|music|applause|inaudible)\)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex RepeatedCharRunRegex = new Regex(@"([^\d\s])\1{3,}", RegexOptions.Compiled);
+        private static readonly Regex CombiningMarksOnlyRegex = new Regex(@"^[\u0981-\u0983\u09BC-\u09CD\u09D7\p{Mn}\p{Mc}\p{P}\s]+$", RegexOptions.Compiled);
 
         private readonly VoiceTypingEngineService _engine;
         private readonly AudioCaptureService _audio;
@@ -246,15 +249,15 @@ namespace UniversalVoiceTyping.App.Services
 
         private async Task RunLiveMonitorLoopAsync(AppSettings settings, CancellationToken ct)
         {
-            int timeoutSec = Math.Max(3, Math.Min(15, settings.SilenceTimeoutSeconds));
+            int timeoutSec = Math.Max(2, Math.Min(10, settings.SilenceTimeoutSeconds));
             double silenceStopMs = timeoutSec * 1000.0;
-            double initialSilenceStopMs = Math.Max(silenceStopMs, 8000.0);
+            double initialSilenceStopMs = silenceStopMs;
 
             try
             {
                 while (!ct.IsCancellationRequested && _isListeningActive)
                 {
-                    await Task.Delay(150, ct).ConfigureAwait(false);
+                    await Task.Delay(80, ct).ConfigureAwait(false);
                     if (ct.IsCancellationRequested || !_isListeningActive)
                     {
                         break;
@@ -266,7 +269,7 @@ namespace UniversalVoiceTyping.App.Services
                     double sessionAgeMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _sessionStartTicks)).TotalMilliseconds;
 
                     // 1. Live phrase flush on natural speech pause or max chunk duration
-                    if (_hasSpeechInChunk && (silenceMs >= PhrasePauseMs || chunkAgeMs >= MaxChunkDurationMs))
+                    if (_hasSpeechInChunk && ((silenceMs >= PhrasePauseMs && chunkAgeMs >= MinChunkDurationForPauseFlushMs) || chunkAgeMs >= MaxChunkDurationMs))
                     {
                         _hasSpeechInChunk = false;
                         Interlocked.Exchange(ref _chunkStartTicks, now);
@@ -274,7 +277,7 @@ namespace UniversalVoiceTyping.App.Services
                         continue;
                     }
 
-                    // 2. Mobile-keyboard-style auto-stop after sustained silence
+                    // 2. Exact 3s auto-stop: turns off if no speech starts within timeout OR after timeout of trailing silence
                     bool reachedSilenceLimit = _hasSpeechInSession
                         ? silenceMs >= silenceStopMs
                         : sessionAgeMs >= initialSilenceStopMs;
@@ -329,14 +332,6 @@ namespace UniversalVoiceTyping.App.Services
                 int threads = settings.InferenceThreads;
                 bool beam = settings.UseBeamSearch;
 
-                DispatchUi(() =>
-                {
-                    if (_isListeningActive)
-                    {
-                        SetState(DictationState.Listening, $"Converting {GetLanguageLabel(langCode)} speech to text...");
-                    }
-                });
-
                 bool ok = _engine.TakeChunkAndTranscribe(langCode, threads, beam, out string text, out string err);
                 if (!ok)
                 {
@@ -356,7 +351,7 @@ namespace UniversalVoiceTyping.App.Services
                     return;
                 }
 
-                await InsertRecognizedPhraseAsync(cleaned, settings, keepListeningState: true).ConfigureAwait(false);
+                InsertRecognizedPhrase(cleaned, settings, keepListeningState: true);
             }
             finally
             {
@@ -408,7 +403,7 @@ namespace UniversalVoiceTyping.App.Services
                     return;
                 }
 
-                await InsertRecognizedPhraseAsync(cleaned, settings, keepListeningState: false).ConfigureAwait(true);
+                InsertRecognizedPhrase(cleaned, settings, keepListeningState: false);
             }
             catch (Exception ex)
             {
@@ -421,7 +416,7 @@ namespace UniversalVoiceTyping.App.Services
             }
         }
 
-        private async Task InsertRecognizedPhraseAsync(string cleanedUnicodeText, AppSettings settings, bool keepListeningState)
+        private void InsertRecognizedPhrase(string cleanedUnicodeText, AppSettings settings, bool keepListeningState)
         {
             bool useBijoy = string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
                             settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi;
@@ -432,47 +427,30 @@ namespace UniversalVoiceTyping.App.Services
 
             string textToType = settings.AppendTrailingSpace ? formatted + " " : formatted;
 
-            var disp = Application.Current?.Dispatcher;
-            TextInsertionOutcome outcome = new TextInsertionOutcome { Success = true, MethodUsed = "None" };
-
-            if (disp != null && !disp.HasShutdownStarted)
+            TextInsertionOutcome outcome;
+            if (TextInsertionService.IsOwnProcessForegroundWindow())
             {
-                await disp.InvokeAsync(() =>
+                outcome = new TextInsertionOutcome
+                {
+                    Success = true,
+                    MethodUsed = useBijoy ? "Quick Live Pad (Bijoy)" : "Quick Live Pad"
+                };
+
+                DispatchUi(() =>
                 {
                     _lastRecognizedText = cleanedUnicodeText;
                     LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
-                    if (TextInsertionService.IsOwnProcessForegroundWindow())
-                    {
-                        InAppPadTextProduced?.Invoke(textToType);
-                        outcome = new TextInsertionOutcome
-                        {
-                            Success = true,
-                            MethodUsed = useBijoy ? "Quick Live Pad (Bijoy)" : "Quick Live Pad"
-                        };
-                    }
-                    else
-                    {
-                        outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
-                    }
+                    InAppPadTextProduced?.Invoke(textToType);
                 });
             }
             else
             {
-                _lastRecognizedText = cleanedUnicodeText;
-                LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
-                if (TextInsertionService.IsOwnProcessForegroundWindow())
+                outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+                DispatchUi(() =>
                 {
-                    InAppPadTextProduced?.Invoke(textToType);
-                    outcome = new TextInsertionOutcome
-                    {
-                        Success = true,
-                        MethodUsed = useBijoy ? "Quick Live Pad (Bijoy)" : "Quick Live Pad"
-                    };
-                }
-                else
-                {
-                    outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
-                }
+                    _lastRecognizedText = cleanedUnicodeText;
+                    LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
+                });
             }
 
             DispatchUi(() =>
@@ -525,13 +503,44 @@ namespace UniversalVoiceTyping.App.Services
                 return string.Empty;
             }
 
-            string cleaned = WhisperArtifactRegex.Replace(rawText, " ").Trim();
+            string cleaned = WhisperArtifactRegex.Replace(rawText, " ");
+            cleaned = cleaned.Replace("\uFFFD", string.Empty);
+            cleaned = RepeatedCharRunRegex.Replace(cleaned, string.Empty);
             cleaned = Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
 
             if (string.IsNullOrWhiteSpace(cleaned) ||
-                cleaned == "." || cleaned == ".." || cleaned == "..." || cleaned == "।")
+                cleaned == "." || cleaned == ".." || cleaned == "..." || cleaned == "।" ||
+                CombiningMarksOnlyRegex.IsMatch(cleaned))
             {
                 return string.Empty;
+            }
+
+            // Reject low-entropy repetitive garbage (>= 6 non-space chars using <= 2 unique symbols)
+            string compact = Regex.Replace(cleaned, @"\s+", string.Empty);
+            if (compact.Length >= 6)
+            {
+                char first = compact[0];
+                char? second = null;
+                bool onlyTwoDistinct = true;
+                bool allDigits = true;
+                foreach (char c in compact)
+                {
+                    if (!char.IsDigit(c)) allDigits = false;
+                    if (c == first) continue;
+                    if (second == null)
+                    {
+                        second = c;
+                    }
+                    else if (c != second.Value)
+                    {
+                        onlyTwoDistinct = false;
+                        break;
+                    }
+                }
+                if (!allDigits && onlyTwoDistinct)
+                {
+                    return string.Empty;
+                }
             }
 
             return cleaned;

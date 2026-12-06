@@ -262,7 +262,8 @@ namespace UniversalVoiceTyping.App.Services
 
         private static int ClampInferenceThreads(int requestedThreads)
         {
-            int maxSafe = Environment.ProcessorCount >= 2 ? Environment.ProcessorCount - 1 : 1;
+            int cores = Environment.ProcessorCount;
+            int maxSafe = cores <= 2 ? 1 : (cores <= 4 ? 2 : Math.Min(4, cores - 2));
             return Math.Max(1, Math.Min(requestedThreads, maxSafe));
         }
 

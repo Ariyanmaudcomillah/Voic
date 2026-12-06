@@ -63,7 +63,10 @@ namespace UniversalVoiceTyping.App.Settings
         public int UnicodeKeystrokeDelayMs { get; set; } = 1;
 
         [DataMember]
-        public int InferenceThreads { get; set; } = Math.Max(1, Math.Min(3, Environment.ProcessorCount > 1 ? Environment.ProcessorCount - 1 : 1));
+        public int SettingsSchemaVersion { get; set; } = 2;
+
+        [DataMember]
+        public int InferenceThreads { get; set; } = GetSafeDefaultThreads();
 
         [DataMember]
         public bool UseBeamSearch { get; set; }
@@ -78,7 +81,15 @@ namespace UniversalVoiceTyping.App.Settings
         public bool AutoLiveDictation { get; set; } = true;
 
         [DataMember]
-        public int SilenceTimeoutSeconds { get; set; } = 6;
+        public int SilenceTimeoutSeconds { get; set; } = 3;
+
+        public static int GetSafeDefaultThreads()
+        {
+            int cores = Environment.ProcessorCount;
+            if (cores <= 2) return 1;
+            if (cores <= 4) return 2;
+            return Math.Min(3, cores / 2);
+        }
 
         public static string GetDefaultModelDirectory()
         {

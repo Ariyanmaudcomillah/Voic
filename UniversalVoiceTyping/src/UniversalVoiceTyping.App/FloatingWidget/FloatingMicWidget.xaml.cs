@@ -31,6 +31,8 @@ namespace UniversalVoiceTyping.App.FloatingWidget
         private DictationState _currentState = DictationState.Idle;
         private int _wavePhase;
         private bool _lastWasIdleZero;
+        private int _lastLevelTick;
+        private string _lastVisualKey = string.Empty;
 
         public event Action? ToggleDictationRequested;
         public event Action? ToggleBijoyRequested;
@@ -92,7 +94,18 @@ namespace UniversalVoiceTyping.App.FloatingWidget
 
         public void UpdateState(DictationState state, string languageCode, bool isBijoyMode, string statusSummary)
         {
+            string shortHint = string.IsNullOrWhiteSpace(statusSummary)
+                ? string.Empty
+                : (statusSummary.Length > 34 ? statusSummary.Substring(0, 31) + "..." : statusSummary);
+
+            string visualKey = $"{(int)state}|{languageCode}|{isBijoyMode}|{shortHint}";
+            if (string.Equals(_lastVisualKey, visualKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+            _lastVisualKey = visualKey;
             _currentState = state;
+
             LanguageBadgeText.Text = languageCode switch
             {
                 "bn" => "বাংলা (bn)",
@@ -111,9 +124,6 @@ namespace UniversalVoiceTyping.App.FloatingWidget
                 FormatBadgeText.Foreground = new SolidColorBrush(isBijoyMode ? Color.FromRgb(4, 120, 87) : Color.FromRgb(15, 84, 189));
             }
 
-            string shortHint = string.IsNullOrWhiteSpace(statusSummary)
-                ? string.Empty
-                : (statusSummary.Length > 34 ? statusSummary.Substring(0, 31) + "..." : statusSummary);
             SubtitleLine.ToolTip = statusSummary;
 
             switch (state)
@@ -201,11 +211,17 @@ namespace UniversalVoiceTyping.App.FloatingWidget
             }
             else
             {
+                int tick = Environment.TickCount;
+                if (!_lastWasIdleZero && unchecked(tick - _lastLevelTick) < 100)
+                {
+                    return;
+                }
+                _lastLevelTick = tick;
                 _lastWasIdleZero = false;
             }
 
             double safe = _currentState == DictationState.Listening
-                ? Math.Max(0.06, Math.Min(1.0, double.IsNaN(level) || double.IsInfinity(level) ? 0.0 : level))
+                ? Math.Max(0.08, Math.Min(1.0, double.IsNaN(level) || double.IsInfinity(level) ? 0.0 : level))
                 : 0.0;
 
             _wavePhase = (_wavePhase + 1) % 6;
@@ -219,14 +235,14 @@ namespace UniversalVoiceTyping.App.FloatingWidget
             WaveInnerScale.ScaleX = innerS;
             WaveInnerScale.ScaleY = innerS;
 
-            WaveBar1.Height = ClampBar(8.0 + safe * (14.0 + (_wavePhase % 2 == 0 ? 4.0 : 0.0)));
-            WaveBar2.Height = ClampBar(10.0 + safe * (22.0 + (_wavePhase % 3 == 1 ? 5.0 : 0.0)));
-            WaveBar3.Height = ClampBar(12.0 + safe * (26.0 + (_wavePhase % 2 == 1 ? 4.0 : 0.0)));
-            WaveBar4.Height = ClampBar(10.0 + safe * (20.0 + (_wavePhase % 3 == 2 ? 5.0 : 0.0)));
-            WaveBar5.Height = ClampBar(8.0 + safe * (14.0 + (_wavePhase % 2 == 1 ? 3.0 : 0.0)));
+            WaveBar1Scale.ScaleY = ClampScale(0.24 + safe * (0.44 + (_wavePhase % 2 == 0 ? 0.12 : 0.0)));
+            WaveBar2Scale.ScaleY = ClampScale(0.30 + safe * (0.62 + (_wavePhase % 3 == 1 ? 0.14 : 0.0)));
+            WaveBar3Scale.ScaleY = ClampScale(0.36 + safe * (0.70 + (_wavePhase % 2 == 1 ? 0.12 : 0.0)));
+            WaveBar4Scale.ScaleY = ClampScale(0.30 + safe * (0.58 + (_wavePhase % 3 == 2 ? 0.14 : 0.0)));
+            WaveBar5Scale.ScaleY = ClampScale(0.24 + safe * (0.44 + (_wavePhase % 2 == 1 ? 0.10 : 0.0)));
         }
 
-        private static double ClampBar(double h) => Math.Max(6.0, Math.Min(34.0, h));
+        private static double ClampScale(double s) => Math.Max(0.20, Math.Min(1.05, s));
 
         private void WidgetSurface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
