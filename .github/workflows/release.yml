@@ -56,9 +56,9 @@ jobs:
         shell: pwsh
         run: choco install innosetup -y --no-progress
 
-      - name: Fetch whisper.cpp v1.6.2
+      - name: Fetch whisper.cpp v1.7.6
         shell: pwsh
-        run: .\scripts\fetch-whisper-cpp.ps1 -Tag v1.6.2
+        run: .\scripts\fetch-whisper-cpp.ps1 -Tag v1.7.6
 
       - name: Build (${{ matrix.arch }})
         shell: pwsh

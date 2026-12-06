@@ -46,6 +46,9 @@ namespace UniversalVoiceTyping.App.ViewModels
         public string SizeText => ModelManagerService.FormatBytes(ManifestEntry.ExpectedSizeBytes);
         public string MinimumRamText => $"{ManifestEntry.MinimumRamMb} MB+ RAM";
         public bool IsRecommended => ManifestEntry.IsRecommended;
+        public string ScopeBadge => ManifestEntry.IsSharedMultilingual
+            ? "4 Languages (bn, ar, en, ur)"
+            : "Bangla Only (bn)";
         public string ChecksumShort => !string.IsNullOrWhiteSpace(ManifestEntry.Sha256)
             ? $"SHA-256: {ManifestEntry.Sha256.Substring(0, 12)}..."
             : $"SHA-1: {ManifestEntry.Sha1.Substring(0, 12)}...";
@@ -696,6 +699,23 @@ namespace UniversalVoiceTyping.App.ViewModels
         {
             if (string.IsNullOrWhiteSpace(languageCode)) return;
             _settings.SelectedLanguageCode = languageCode;
+
+            var activeModel = _modelManager.GetModelById(_settings.SelectedModelId);
+            bool activeSupportsLang = activeModel != null &&
+                activeModel.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase));
+            bool isWeakForBangla = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                (activeModel?.Id == "whisper-tiny" || activeModel?.Id == "whisper-base");
+
+            if (!activeSupportsLang || isWeakForBangla)
+            {
+                var betterInstalled = FindBestInstalledModelForLanguage(languageCode, excludeWeakForBangla: true);
+                if (betterInstalled != null && !string.Equals(betterInstalled.Id, _settings.SelectedModelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _settings.SelectedModelId = betterInstalled.Id;
+                    LanguageManagerMessage = $"Auto-selected {betterInstalled.Tier} ({betterInstalled.FileName}) for {DictationCoordinator.GetLanguageLabel(languageCode)}.";
+                }
+            }
+
             _settingsService.Save(_settings);
 
             foreach (var item in Languages)
@@ -706,8 +726,39 @@ namespace UniversalVoiceTyping.App.ViewModels
             OnPropertyChanged(nameof(SelectedLanguageCode));
             OnPropertyChanged(nameof(SelectedLanguageDisplay));
             OnPropertyChanged(nameof(IsBengaliSelected));
+            RefreshModelListFast();
             _ = _coordinator.RefreshModelReadinessAsync(_settings);
             TrayStateRefreshRequested?.Invoke();
+        }
+
+        private ModelManifestEntry? FindBestInstalledModelForLanguage(string languageCode, bool excludeWeakForBangla)
+        {
+            string[] priorityOrder = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "whisper-bengali-medium-q4", "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small" }
+                : new[] { "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small", "whisper-base", "whisper-tiny" };
+
+            foreach (string id in priorityOrder)
+            {
+                var candidate = _modelManager.GetModelById(id);
+                if (candidate == null) continue;
+                if (!candidate.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+                if (excludeWeakForBangla && string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                    (candidate.Id == "whisper-tiny" || candidate.Id == "whisper-base"))
+                {
+                    continue;
+                }
+
+                var check = _modelManager.InspectInstalledModel(_settings.ModelStorageDirectory, candidate, verifyFullChecksum: false);
+                if (check.IsValid)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         public void ToggleBijoyOutputMode()
@@ -766,7 +817,8 @@ namespace UniversalVoiceTyping.App.ViewModels
             foreach (var langVm in Languages)
             {
                 langVm.IsSelected = string.Equals(langVm.Code, _settings.SelectedLanguageCode, StringComparison.OrdinalIgnoreCase);
-                bool supported = activeModel != null && activeModel.SupportedLanguageCodes.Contains(langVm.Code);
+                bool supported = activeModel != null &&
+                    activeModel.SupportedLanguageCodes.Exists(c => string.Equals(c, langVm.Code, StringComparison.OrdinalIgnoreCase));
                 langVm.IsOfflineReady = activeModelValid && supported;
 
                 if (activeModel != null && activeModel.LanguageQualityNotes.TryGetValue(langVm.Code, out string? note))
@@ -777,6 +829,13 @@ namespace UniversalVoiceTyping.App.ViewModels
                 if (langVm.IsOfflineReady)
                 {
                     langVm.StatusSummary = $"Offline Ready ({activeModel!.FileName})";
+                }
+                else if (activeModel != null && !supported)
+                {
+                    var fallback = FindBestInstalledModelForLanguage(langVm.Code, excludeWeakForBangla: false);
+                    langVm.StatusSummary = fallback != null
+                        ? $"Auto-switches to {fallback.FileName} when selected"
+                        : "Requires a 4-language model (Medium Q5 / Small / Turbo)";
                 }
                 else
                 {
@@ -815,8 +874,20 @@ namespace UniversalVoiceTyping.App.ViewModels
                 if (result.IsValid)
                 {
                     _settings.SelectedModelId = modelVm.Id;
+                    if (!modelVm.ManifestEntry.SupportedLanguageCodes.Exists(c =>
+                            string.Equals(c, _settings.SelectedLanguageCode, StringComparison.OrdinalIgnoreCase)) &&
+                        modelVm.ManifestEntry.SupportedLanguageCodes.Count > 0)
+                    {
+                        _settings.SelectedLanguageCode = modelVm.ManifestEntry.SupportedLanguageCodes[0];
+                        OnPropertyChanged(nameof(SelectedLanguageCode));
+                        OnPropertyChanged(nameof(SelectedLanguageDisplay));
+                        OnPropertyChanged(nameof(IsBengaliSelected));
+                    }
                     _settingsService.Save(_settings);
-                    LanguageManagerMessage = $"{modelVm.FileName} downloaded and verified! All 4 languages (বাংলা, العربية, English, اردو) are now ready offline.";
+
+                    LanguageManagerMessage = modelVm.ManifestEntry.IsSharedMultilingual
+                        ? $"{modelVm.FileName} downloaded and verified! All 4 languages (বাংলা, العربية, English, اردو) are now ready offline."
+                        : $"{modelVm.FileName} downloaded and verified! Dedicated Bangla Pro model is active and ready offline.";
                 }
                 else
                 {

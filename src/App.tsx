@@ -30,7 +30,7 @@ const COMPAT_ROWS = [
   {
     os: 'Windows 7 SP1 (x64 / x86)',
     dotnet: '.NET Framework 4.8 + KB4474419',
-    engine: 'whisper.cpp v1.6.2 (_WIN32_WINNT=0x0601, /MT, SSE2 fallback)',
+    engine: 'whisper.cpp v1.7.6 (_WIN32_WINNT=0x0601, /MT, SSE2 fallback)',
     audio: 'WASAPI Shared + WinMM fallback',
     status: 'Not tested (requires real Win7 VM)',
     statusTone: 'amber',
@@ -38,7 +38,7 @@ const COMPAT_ROWS = [
   {
     os: 'Windows 8 / 8.1 (x64 / x86)',
     dotnet: '.NET Framework 4.8 (TLS 1.2 enabled)',
-    engine: 'whisper.cpp v1.6.2 (/MT, SSE2 / AVX2)',
+    engine: 'whisper.cpp v1.7.6 (/MT, SSE2 / AVX2)',
     audio: 'WASAPI Shared + WinMM fallback',
     status: 'Not tested (no CI runner)',
     statusTone: 'amber',
@@ -158,7 +158,7 @@ export default function App() {
           <AlertTriangle className="w-5 h-5 text-[#d97706] shrink-0 mt-0.5" />
           <div className="text-sm text-[#274066]">
             <strong className="text-[#0f2547]">Native Windows Deliverable Portal:</strong>{' '}
-            This workspace generated the complete native C# (<code>net48</code> WPF/XAML), C++ (<code>whisper.cpp v1.6.2</code> + WASAPI/WinMM), Inno Setup 6, and GitHub Actions repository inside{' '}
+            This workspace generated the complete native C# (<code>net48</code> WPF/XAML), C++ (<code>whisper.cpp v1.7.6</code> + WASAPI/WinMM), Inno Setup 6, and GitHub Actions repository inside{' '}
             <code>/UniversalVoiceTyping/</code>. Because this container runs Linux, Windows binaries must be compiled via{' '}
             <code>.github/workflows/build-windows.yml</code> or Visual Studio 2022 on Windows.
           </div>
@@ -171,7 +171,7 @@ export default function App() {
               <section className="bg-white rounded-xl border border-[#d7e5f8] p-5 shadow-xs">
                 <h2 className="text-base font-bold text-[#0f2547] mb-3 flex items-center gap-2">
                   <Globe className="w-4 h-4 text-[#117df6]" />
-                  Supported Languages (Shared Multilingual Whisper.cpp)
+                  Supported Languages (Bangla Pro Q4 &amp; Multilingual Whisper.cpp)
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {summary.manifest.supportedLanguages.map((lang) => (
@@ -294,7 +294,7 @@ export default function App() {
 
             <section className="bg-white rounded-xl border border-[#d7e5f8] p-5 shadow-xs overflow-x-auto">
               <h2 className="text-base font-bold text-[#0f2547] mb-3">
-                Official Shared Multilingual Model Manifest (<code>models/model-manifest.json</code>)
+                Official Speech Model Manifest (<code>models/model-manifest.json</code>)
               </h2>
               <table className="w-full text-left border-collapse text-sm">
                 <thead>

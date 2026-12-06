@@ -85,17 +85,17 @@
 
                         <Border Grid.Column="0" Background="#ECFDF5" BorderBrush="#86EFAC" BorderThickness="1.2" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="★ Medium Q5 (~514 MB) — বাংলার জন্য সেরা" FontSize="13" FontWeight="Bold" Foreground="#065F46"/>
-                                <TextBlock Text="কম্পিউটারে ৪+ GB RAM থাকলে এটিই ডাউনলোড করুন। বাংলা বর্ণ, যুক্তবর্ণ, আরবি ও উর্দু সবচেয়ে নির্ভুলভাবে লিখতে এটি সুপারিশকৃত।"
+                                <TextBlock Text="★ Bangla Pro Q4 (~424 MB) — শুধু বাংলার জন্য সেরা" FontSize="13" FontWeight="Bold" Foreground="#065F46"/>
+                                <TextBlock Text="বাংলায় বিশেষভাবে ট্রেইন করা মডেল (Fine-Tuned)। নিখুঁত বাংলা বর্ণ, যুক্তবর্ণ ও বিজয় টাইপিংয়ের জন্য এটিই প্রথম পছন্দ। (শুধু বাংলায় কাজ করে)"
                                            FontSize="11.8" Foreground="#14532D" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        <Border Grid.Column="2" Background="#EDF4FF" BorderBrush="#93C5FD" BorderThickness="1.2" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="Small (~465 MB) — সাধারণ ও দ্রুত ভারসাম্য" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
-                                <TextBlock Text="মাঝারি মানের পিসিতে দ্রুত গতিতে ৪ ভাষায় ভয়েস টাইপিংয়ের জন্য ভালো। তবে বাংলায় আরও নিখুঁত ফলাফলের জন্য Medium Q5 ব্যবহার করুন।"
-                                           FontSize="11.8" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                                <TextBlock Text="★ Medium Q5 (~514 MB) / Large Turbo (~547 MB) — ৪ ভাষার সেরা" FontSize="13" FontWeight="Bold" Foreground="#1E3A8A"/>
+                                <TextBlock Text="একটি মডেলেই বাংলা, আরবি, ইংরেজি ও উর্দু—চারটি ভাষাতেই ভালো মানের অফলাইন টাইপিংয়ের জন্য সুপারিশকৃত (৪+ GB RAM পিসিতে সেরা)।"
+                                           FontSize="11.8" Foreground="#1E3A5F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -109,16 +109,16 @@
 
                         <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="Base (~141 MB) — হালকা কাজের জন্য" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
-                                <TextBlock Text="কম র‍্যামের পুরোনো পিসিতে দ্রুত কাজ করে। ইংরেজি ও আরবির জন্য ভালো, তবে বাংলা বাক্যে মাঝে মাঝে ভুল হতে পারে।"
+                                <TextBlock Text="Small (~465 MB) — সাধারণ ৪ ভাষার ভারসাম্য" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
+                                <TextBlock Text="ইংরেজি, আরবি ও উর্দুর জন্য দ্রুত ও ভালো। তবে বাংলার জন্য Bangla Pro Q4 বা Medium Q5 ব্যবহার করা ভালো।"
                                            FontSize="11.8" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="2" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="Tiny (~74 MB) — শুধু টেস্ট ও ইংরেজির জন্য" FontSize="13" FontWeight="Bold" Foreground="#92400E"/>
-                                <TextBlock Text="খুব কম র‍্যামের পিসিতে দ্রুত চালিয়ে দেখার জন্য। এই ছোট মডেলে বাংলা অক্ষর সঠিকভাবে চেনার ক্ষমতা খুবই কম—বাংলার জন্য এটি ব্যবহার করবেন না।"
+                                <TextBlock Text="Tiny (~74 MB) ও Base (~141 MB) — বাংলায় ব্যবহার করবেন না" FontSize="13" FontWeight="Bold" Foreground="#92400E"/>
+                                <TextBlock Text="এই দুটি ছোট মডেলে শুধু ইংরেজি ও হালকা আরবি ঠিকমতো ওঠে। বাংলায় কথা বললে এগুলোতে ভুল চিহ্ন বা অক্ষর আসে—বাংলার জন্য এগুলো এড়িয়ে চলুন।"
                                            FontSize="11.8" Foreground="#78350F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
@@ -128,7 +128,7 @@
                     <Border Background="#EDF4FF" BorderBrush="#C8DDFB" BorderThickness="1" CornerRadius="10" Padding="12,10">
                         <StackPanel>
                             <TextBlock Text="গুগল কিবোর্ড (Gboard) বনাম অফলাইন ডেস্কটপ অ্যাপ — পার্থক্য কী?" FontSize="12.5" FontWeight="Bold" Foreground="#0F3D8A"/>
-                            <TextBlock Text="গুগল কিবোর্ড ইন্টারনেট সংযোগ ব্যবহার করে গুগলের বিশাল ক্লাউড সার্ভার (USM/Conformer) থেকে বাংলা চেনে, তাই ছোট ফোন থেকেই নিখুঁত বাংলা আসে। আমাদের অ্যাপ সম্পূর্ণ অফলাইনে আপনার নিজের পিসিতে চলে (কোনো ভয়েস বাইরে পাঠায় না)। তাই অফলাইনে পরিষ্কার বাংলা পেতে Tiny/Base বাদ দিয়ে অবশ্যই Medium Q5 মডেল ডাউনলোড করুন এবং মাইক্রোফোনের কাছে স্পষ্ট করে বলুন।"
+                            <TextBlock Text="গুগল কিবোর্ড ইন্টারনেট দিয়ে গুগলের বিশাল ক্লাউড সার্ভার (USM/Conformer) ব্যবহার করে। আমাদের অ্যাপ ১০০% অফলাইনে আপনার পিসিতে চলে (কোনো ভয়েস বাইরে পাঠায় না)। তাই অফলাইনে পরিষ্কার বাংলা পেতে Tiny/Base বাদ দিয়ে অবশ্যই Bangla Pro Q4 বা Medium Q5 মডেল ডাউনলোড করুন।"
                                        FontSize="11.8" Foreground="#1E3A5F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                         </StackPanel>
                     </Border>

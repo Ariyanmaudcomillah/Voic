@@ -1,5 +1,5 @@
 param(
-    [string]$Tag = "v1.6.2",
+    [string]$Tag = "v1.7.6",
     [string]$Destination = "$PSScriptRoot\..\third_party\whisper.cpp"
 )
 

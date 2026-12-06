@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
   "engine": "whisper.cpp",
-  "recommendedWhisperCppTag": "v1.6.2",
-  "sharedMultilingualExplanation": "Whisper multilingual models (tiny, base, small, medium, large-v3-turbo) share a single GGML weight file that natively supports Bengali (bn), Arabic (ar), English (en), and Urdu (ur). Downloading one shared model unlocks offline voice typing for all four languages without duplicate downloads.",
+  "recommendedWhisperCppTag": "v1.7.6",
+  "sharedMultilingualExplanation": "Whisper multilingual models (medium-q5, large-v3-turbo-q5, small, base, tiny) share a single GGML weight file supporting Bengali (bn), Arabic (ar), English (en), and Urdu (ur). For the highest offline Bengali accuracy on 4+ GB RAM PCs, choose Bangla Pro Q4 (bn-only fine-tuned medium) alongside any multilingual model.",
   "supportedLanguages": [
     {
       "code": "bn",
@@ -35,8 +35,31 @@
   ],
   "models": [
     {
+      "id": "whisper-bengali-medium-q4",
+      "tier": "Bangla Pro Q4 (Best Bangla Only • Fine-Tuned)",
+      "fileName": "ggml-bengali-medium-q4_0.bin",
+      "version": "bengali-whisper-medium-q4_0",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/SayedShaun/bengali-whisper-medium-ggml/blob/main/README.md",
+      "sourceName": "Hugging Face — SayedShaun/bengali-whisper-medium-ggml",
+      "downloadUrl": "https://huggingface.co/SayedShaun/bengali-whisper-medium-ggml/resolve/main/ggml-model-q4_0.bin",
+      "expectedSizeBytes": 444538567,
+      "sha256": "6ccc65d58a7915f8d9a6d3d45ec2d6d10c784bd2c7b40a5a6b053712040b51d1",
+      "sha1": "",
+      "minimumRamMb": 1536,
+      "isRecommended": true,
+      "isSharedMultilingual": false,
+      "supportedLanguageCodes": ["bn"],
+      "languageQualityNotes": {
+        "bn": "Best for Bangla — fine-tuned specifically on Bengali speech for clean Bengali letters and conjuncts (~424 MB).",
+        "ar": "Not included (Bangla-only model) — download Medium Q5, Small, or Large v3 Turbo Q5 for Arabic.",
+        "en": "Not included (Bangla-only model) — download Medium Q5, Small, or Large v3 Turbo Q5 for English.",
+        "ur": "Not included (Bangla-only model) — download Medium Q5, Small, or Large v3 Turbo Q5 for Urdu."
+      }
+    },
+    {
       "id": "whisper-tiny",
-      "tier": "Tiny (Fastest / Low RAM)",
+      "tier": "Tiny (Fastest / English Only)",
       "fileName": "ggml-tiny.bin",
       "version": "whisper-v1-ggml",
       "license": "MIT",
@@ -51,15 +74,15 @@
       "isSharedMultilingual": true,
       "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
       "languageQualityNotes": {
-        "bn": "Basic — usable mainly on low-RAM PCs for testing; Bengali letters are often inaccurate on Tiny.",
-        "ar": "Fair — works for clear Modern Standard Arabic.",
+        "bn": "Not recommended — Tiny cannot recognize Bengali letters reliably and often outputs symbols. Use Bangla Pro Q4 or Medium Q5.",
+        "ar": "Basic — works only for slow clear Modern Standard Arabic.",
         "en": "Good — fast and accurate for everyday English.",
         "ur": "Basic — usable for simple phrases; Medium Q5 or Small recommended."
       }
     },
     {
       "id": "whisper-base",
-      "tier": "Base (Balanced Light)",
+      "tier": "Base (Light / English & Arabic)",
       "fileName": "ggml-base.bin",
       "version": "whisper-v1-ggml",
       "license": "MIT",
@@ -74,7 +97,7 @@
       "isSharedMultilingual": true,
       "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
       "languageQualityNotes": {
-        "bn": "Moderate — light weight, better for short clear Bangla phrases than Tiny.",
+        "bn": "Weak — Base struggles heavily with Bengali script and drops letters. Use Bangla Pro Q4 or Medium Q5 for Bangla.",
         "ar": "Good — reliable Arabic dictation.",
         "en": "Very Good — fast and accurate English dictation.",
         "ur": "Moderate — decent Urdu dictation; Medium Q5 or Small is stronger."

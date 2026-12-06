@@ -99,21 +99,75 @@ bool is_bengali_combining_only_mark(uint32_t cp) {
            cp == 0x09D7;
 }
 
-bool is_hallucinated_repetition(const std::vector<uint32_t>& cps) {
+bool is_meaningful_letter_or_digit(uint32_t cp) {
+    if ((cp >= '0' && cp <= '9') ||
+        (cp >= 'A' && cp <= 'Z') ||
+        (cp >= 'a' && cp <= 'z')) {
+        return true;
+    }
+    if (cp >= 0x0980 && cp <= 0x09FF) {
+        return !is_bengali_combining_only_mark(cp) && cp != 0x0964 && cp != 0x0965;
+    }
+    if ((cp >= 0x0620 && cp <= 0x064A) ||
+        (cp >= 0x0660 && cp <= 0x06D5) ||
+        (cp >= 0x0750 && cp <= 0x077F) ||
+        (cp >= 0xFB50 && cp <= 0xFDFF) ||
+        (cp >= 0xFE70 && cp <= 0xFEFF)) {
+        return true;
+    }
+    return cp >= 0x00C0 && cp <= 0x02AF;
+}
+
+std::string to_lower_ascii(const std::string& s) {
+    std::string out = s;
+    for (char& ch : out) {
+        if (ch >= 'A' && ch <= 'Z') {
+            ch = static_cast<char>(ch - 'A' + 'a');
+        }
+    }
+    return out;
+}
+
+bool is_common_silence_hallucination(const std::string& utf8_text) {
+    std::string lower = to_lower_ascii(trim_whitespace(utf8_text));
+    while (!lower.empty() && (lower.back() == '.' || lower.back() == '!' || lower.back() == '?' || lower.back() == ',')) {
+        lower.pop_back();
+    }
+    lower = trim_whitespace(lower);
+    return lower == "thank you" ||
+           lower == "thanks for watching" ||
+           lower == "thank you for watching" ||
+           lower == "thanks" ||
+           lower == "you" ||
+           lower == "bye" ||
+           lower == "goodbye" ||
+           lower == "mbc" ||
+           lower == "amara.org" ||
+           lower == "subtitles by";
+}
+
+bool is_hallucinated_repetition(const std::vector<uint32_t>& cps, const std::string& valid_utf8) {
     if (cps.empty()) return true;
+    if (is_common_silence_hallucination(valid_utf8)) return true;
 
     std::vector<uint32_t> non_space;
     non_space.reserve(cps.size());
     size_t mark_count = 0;
+    size_t meaningful_count = 0;
     for (uint32_t cp : cps) {
         if (cp == ' ' || cp == '\t' || cp == '\r' || cp == '\n') continue;
         non_space.push_back(cp);
         if (is_bengali_combining_only_mark(cp)) {
             ++mark_count;
         }
+        if (is_meaningful_letter_or_digit(cp)) {
+            ++meaningful_count;
+        }
     }
 
     if (non_space.empty()) return true;
+    // Reject pure symbol/punctuation output (e.g. "---", "...", "???") with zero real letters/digits
+    if (meaningful_count == 0) return true;
     // Reject output made solely of Bengali diacritics/Chandrabindu (e.g. "ঁঁঁ...")
     if (mark_count == non_space.size()) return true;
 
@@ -158,11 +212,11 @@ template <typename T>
 struct has_suppress_nst<T, std::void_t<decltype(std::declval<T&>().suppress_nst)>> : std::true_type {};
 
 template <typename Params>
-void apply_non_speech_suppression(Params& p) {
+void configure_non_speech_suppression(Params& p, bool enabled) {
     if constexpr (has_suppress_non_speech_tokens<Params>::value) {
-        p.suppress_non_speech_tokens = true;
+        p.suppress_non_speech_tokens = enabled;
     } else if constexpr (has_suppress_nst<Params>::value) {
-        p.suppress_nst = true;
+        p.suppress_nst = enabled;
     }
 }
 
@@ -279,24 +333,37 @@ bool WhisperSession::transcribe(
         return true; // Nothing recorded
     }
 
-    // 1. VAD silence trimming: strip leading/trailing ambient silence so Whisper never hallucinates on room noise
-    constexpr float kVadThresh = 0.008f;
-    int first_active = -1;
-    int last_active = -1;
-    for (int i = 0; i < sample_count; ++i) {
-        float a = pcm16k[i] < 0.0f ? -pcm16k[i] : pcm16k[i];
-        if (a >= kVadThresh) {
-            if (first_active < 0) first_active = i;
-            last_active = i;
+    // 1. 20ms frame-based VAD silence trimming: reject room fan hum & single clicks before running Whisper
+    constexpr int kFrameSize = 320; // 20ms at 16kHz
+    int first_active_sample = -1;
+    int last_active_sample = -1;
+    int active_frames = 0;
+
+    for (int start = 0; start < sample_count; start += kFrameSize) {
+        int end = std::min(sample_count, start + kFrameSize);
+        int count = end - start;
+        double frame_sq = 0.0;
+        float frame_peak = 0.0f;
+        for (int i = start; i < end; ++i) {
+            float s = pcm16k[i];
+            float a = s < 0.0f ? -s : s;
+            if (a > frame_peak) frame_peak = a;
+            frame_sq += static_cast<double>(s) * static_cast<double>(s);
+        }
+        double frame_rms = std::sqrt(frame_sq / static_cast<double>(count));
+        if (frame_rms >= 0.010 || (frame_peak >= 0.025f && frame_rms >= 0.0055)) {
+            if (first_active_sample < 0) first_active_sample = start;
+            last_active_sample = end;
+            ++active_frames;
         }
     }
 
-    if (first_active < 0 || last_active < first_active) {
+    if (active_frames < 3 || first_active_sample < 0 || last_active_sample <= first_active_sample) {
         return true; // Pure silence/ambient noise
     }
 
-    int trim_start = std::max(0, first_active - 1600);
-    int trim_end = std::min(sample_count, last_active + 1600);
+    int trim_start = std::max(0, first_active_sample - 2400);
+    int trim_end = std::min(sample_count, last_active_sample + 2400);
     int trimmed_len = trim_end - trim_start;
     if (trimmed_len < 2400) { // < 150ms of active window
         return true;
@@ -311,14 +378,14 @@ bool WhisperSession::transcribe(
         sum_sq += static_cast<double>(s) * static_cast<double>(s);
     }
     double rms = std::sqrt(sum_sq / static_cast<double>(trimmed_len));
-    if (peak < 0.010f || rms < 0.0022) {
+    if (peak < 0.022f || rms < 0.0055) {
         return true; // Sub-speech background hum
     }
 
-    // 2. Mild gain normalization ONLY for real speech (capped at 3.5x so background static isn't amplified)
+    // 2. Gentle gain normalization ONLY for real speech (capped at 3.0x so background static isn't amplified)
     float gain = 1.0f;
-    if (peak < 0.30f) {
-        gain = std::min(3.5f, 0.40f / peak);
+    if (peak > 0.02f && peak < 0.35f) {
+        gain = std::min(3.0f, 0.45f / peak);
     }
 
     int target_len = std::max(16000, trimmed_len);
@@ -342,16 +409,16 @@ bool WhisperSession::transcribe(
     wparams.detect_language = false;
     wparams.no_context = true;
     wparams.no_timestamps = true;
-    wparams.single_segment = (trimmed_len <= 16000 * 4);
-    wparams.max_tokens = 64; // Hard cap stops 224-token repetition loops (e.g. Bengali ঁঁঁ...)
-    wparams.audio_ctx = (audio_len <= 16000 * 8) ? 512 : 0; // ~3x faster Encoder for <8s live chunks
+    wparams.single_segment = false; // Allow natural EOT termination without forcing warped segments
+    wparams.max_tokens = 96; // Cap runaway token loops while allowing full spoken sentences
+    wparams.audio_ctx = 0; // Keep full native 1500 encoder context; truncating to 512 breaks Bengali/non-English decoding
     wparams.print_special = false;
     wparams.print_progress = false;
     wparams.print_realtime = false;
     wparams.print_timestamps = false;
     wparams.suppress_blank = true;
-    apply_non_speech_suppression(wparams);
-    wparams.no_speech_thold = 0.60f;
+    configure_non_speech_suppression(wparams, false);
+    wparams.no_speech_thold = 0.65f;
     wparams.entropy_thold = 2.40f;
     wparams.logprob_thold = -1.00f;
     wparams.temperature = 0.0f;
@@ -370,12 +437,15 @@ bool WhisperSession::transcribe(
     const int n_segments = whisper_full_n_segments(ctx_);
     std::string combined;
     for (int i = 0; i < n_segments; ++i) {
+        if (whisper_full_get_segment_no_speech_prob(ctx_, i) > 0.65f) {
+            continue;
+        }
         const char* seg_text = whisper_full_get_segment_text(ctx_, i);
         if (seg_text && *seg_text) {
             std::string trimmed = trim_whitespace(seg_text);
             std::string valid_utf8;
             auto cps = decode_valid_utf8(trimmed, valid_utf8);
-            if (!valid_utf8.empty() && !is_hallucinated_repetition(cps)) {
+            if (!valid_utf8.empty() && !is_hallucinated_repetition(cps, valid_utf8)) {
                 if (!combined.empty()) combined += ' ';
                 combined += valid_utf8;
             }

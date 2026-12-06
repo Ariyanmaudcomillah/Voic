@@ -99,7 +99,7 @@ namespace UniversalVoiceTyping.App.Settings
         private static void EnsureValidDefaults(AppSettings s)
         {
             if (string.IsNullOrWhiteSpace(s.SelectedLanguageCode)) s.SelectedLanguageCode = "bn";
-            if (string.IsNullOrWhiteSpace(s.SelectedModelId)) s.SelectedModelId = "whisper-small";
+            if (string.IsNullOrWhiteSpace(s.SelectedModelId)) s.SelectedModelId = "whisper-medium-q5";
             if (string.IsNullOrWhiteSpace(s.ModelStorageDirectory)) s.ModelStorageDirectory = AppSettings.GetDefaultModelDirectory();
 
             if (s.SettingsSchemaVersion < 2)
@@ -118,10 +118,17 @@ namespace UniversalVoiceTyping.App.Settings
                 s.SettingsSchemaVersion = 2;
             }
 
+            if (s.SettingsSchemaVersion < 3)
+            {
+                s.AutoLiveDictation = true;
+                s.SilenceTimeoutSeconds = 3;
+                s.SettingsSchemaVersion = 3;
+            }
+
             if (s.InferenceThreads <= 0) s.InferenceThreads = AppSettings.GetSafeDefaultThreads();
             if (s.SilenceTimeoutSeconds < 2) s.SilenceTimeoutSeconds = 3;
             if (s.SilenceTimeoutSeconds > 10) s.SilenceTimeoutSeconds = 10;
-            if (s.UnicodeKeystrokeDelayMs < 0) s.UnicodeKeystrokeDelayMs = 1;
+            if (s.UnicodeKeystrokeDelayMs < 1) s.UnicodeKeystrokeDelayMs = 1;
             if (s.HotkeyVirtualKey <= 0)
             {
                 s.HotkeyControl = true;

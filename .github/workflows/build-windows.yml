@@ -19,7 +19,7 @@ on:
       whisper_tag:
         description: "whisper.cpp release tag"
         required: true
-        default: "v1.6.2"
+        default: "v1.7.6"
         type: string
 
 permissions:
@@ -73,7 +73,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = "${{ inputs.whisper_tag }}"
-          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v1.6.2" }
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v1.7.6" }
           .\scripts\fetch-whisper-cpp.ps1 -Tag $tag
 
       - name: Build C++ Native Engines (SSE2 + AVX2) & C# WPF App (.exe)

@@ -11,16 +11,16 @@ namespace UniversalVoiceTyping.App.Services
 {
     public sealed class DictationCoordinator
     {
-        private const float SpeechLevelThreshold = 0.015f;
-        private const double PhrasePauseMs = 280.0;
-        private const double MaxChunkDurationMs = 1800.0;
-        private const double MinChunkDurationForPauseFlushMs = 450.0;
+        private const double PhrasePauseMs = 240.0;
+        private const double MaxChunkDurationMs = 1500.0;
+        private const double MinChunkDurationForPauseFlushMs = 380.0;
 
         private static readonly Regex WhisperArtifactRegex = new Regex(
             @"\[(?:BLANK_AUDIO|SILENCE|MUSIC|APPLAUSE|NOISE|INAUDIBLE|LAUGHTER)\]|\((?:blank audio|silence|music|applause|inaudible)\)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex RepeatedCharRunRegex = new Regex(@"([^\d\s])\1{3,}", RegexOptions.Compiled);
         private static readonly Regex CombiningMarksOnlyRegex = new Regex(@"^[\u0981-\u0983\u09BC-\u09CD\u09D7\p{Mn}\p{Mc}\p{P}\s]+$", RegexOptions.Compiled);
+        private static readonly Regex HasLetterOrDigitRegex = new Regex(@"[\p{L}\p{N}]", RegexOptions.Compiled);
 
         private readonly VoiceTypingEngineService _engine;
         private readonly AudioCaptureService _audio;
@@ -28,6 +28,7 @@ namespace UniversalVoiceTyping.App.Services
         private readonly TextInsertionService _textInsertion;
         private readonly SettingsService _settingsService;
         private readonly SemaphoreSlim _transcribeGate = new SemaphoreSlim(1, 1);
+        private readonly SpeechActivityTracker _speechTracker = new SpeechActivityTracker();
 
         private DictationState _state = DictationState.ModelNotReady;
         private string _statusMessage = "Checking speech model...";
@@ -36,11 +37,7 @@ namespace UniversalVoiceTyping.App.Services
         private volatile bool _isListeningActive;
 
         private CancellationTokenSource? _liveSessionCts;
-        private long _sessionStartTicks;
-        private long _chunkStartTicks;
-        private long _lastSpeechTicks;
-        private volatile bool _hasSpeechInChunk;
-        private volatile bool _hasSpeechInSession;
+        private Task? _inFlightChunkTask;
 
         public event Action<DictationState, string>? StateChanged;
         public event Action<string>? LastRecognizedTextChanged;
@@ -74,13 +71,13 @@ namespace UniversalVoiceTyping.App.Services
                 return;
             }
 
-            if (rms >= SpeechLevelThreshold)
-            {
-                long now = DateTime.UtcNow.Ticks;
-                Interlocked.Exchange(ref _lastSpeechTicks, now);
-                _hasSpeechInChunk = true;
-                _hasSpeechInSession = true;
-            }
+            _speechTracker.ProcessLevelSample(rms, DateTime.UtcNow.Ticks);
+        }
+
+        private static bool SupportsLanguage(ModelManifestEntry model, string languageCode)
+        {
+            return model.SupportedLanguageCodes.Exists(c =>
+                string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase));
         }
 
         public bool RefreshModelReadiness(AppSettings settings)
@@ -94,6 +91,12 @@ namespace UniversalVoiceTyping.App.Services
             if (model == null)
             {
                 SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model.");
+                return false;
+            }
+
+            if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+            {
+                SetState(DictationState.ModelNotReady, $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager.");
                 return false;
             }
 
@@ -115,7 +118,11 @@ namespace UniversalVoiceTyping.App.Services
             }
 
             string formatSuffix = GetFormatLabel(settings);
-            SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready to use (Offline)");
+            string qualityHint = (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                                  (model.Id == "whisper-tiny" || model.Id == "whisper-base"))
+                ? " (Warning: Tiny/Base gives poor Bangla letters — use Bangla Pro Q4 or Medium Q5)"
+                : string.Empty;
+            SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready ({model.FileName}){qualityHint}");
             return true;
         }
 
@@ -130,6 +137,14 @@ namespace UniversalVoiceTyping.App.Services
             if (model == null)
             {
                 DispatchUi(() => SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model."));
+                return false;
+            }
+
+            if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+            {
+                DispatchUi(() => SetState(
+                    DictationState.ModelNotReady,
+                    $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager."));
                 return false;
             }
 
@@ -166,7 +181,11 @@ namespace UniversalVoiceTyping.App.Services
                 else
                 {
                     string formatSuffix = GetFormatLabel(settings);
-                    SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready to use (Offline)");
+                    string qualityHint = (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                                          (model.Id == "whisper-tiny" || model.Id == "whisper-base"))
+                        ? " (Warning: Tiny/Base gives poor Bangla letters — use Bangla Pro Q4 or Medium Q5)"
+                        : string.Empty;
+                    SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready ({model.FileName}){qualityHint}");
                 }
             });
 
@@ -203,6 +222,14 @@ namespace UniversalVoiceTyping.App.Services
                 return;
             }
 
+            if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+            {
+                SetState(
+                    DictationState.ModelNotReady,
+                    $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager.");
+                return;
+            }
+
             string path = _modelManager.GetModelFilePath(settings.ModelStorageDirectory, model);
             bool alreadyLoaded = _engine.IsModelPathInUse(path) && _engine.IsModelLoaded;
             if (!alreadyLoaded)
@@ -218,6 +245,7 @@ namespace UniversalVoiceTyping.App.Services
             }
 
             CancelLiveMonitor();
+            _inFlightChunkTask = null;
 
             if (!_audio.StartDictationCapture(settings.SelectedMicrophoneId, out string err))
             {
@@ -226,16 +254,12 @@ namespace UniversalVoiceTyping.App.Services
             }
 
             long now = DateTime.UtcNow.Ticks;
-            Interlocked.Exchange(ref _sessionStartTicks, now);
-            Interlocked.Exchange(ref _chunkStartTicks, now);
-            Interlocked.Exchange(ref _lastSpeechTicks, now);
-            _hasSpeechInChunk = false;
-            _hasSpeechInSession = false;
+            _speechTracker.Reset(now);
             _isListeningActive = true;
 
             string formatSuffix = GetFormatLabel(settings);
             string liveHint = settings.AutoLiveDictation
-                ? $"Listening Live ({GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix})... Speak now — stops automatically on silence."
+                ? $"Listening Live ({GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix})... Speak now — stops automatically after {settings.SilenceTimeoutSeconds}s silence."
                 : $"Listening in {GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix}... Click or press {settings.ToHotkeyBinding().DisplayText} to stop.";
 
             SetState(DictationState.Listening, liveHint);
@@ -250,39 +274,29 @@ namespace UniversalVoiceTyping.App.Services
         private async Task RunLiveMonitorLoopAsync(AppSettings settings, CancellationToken ct)
         {
             int timeoutSec = Math.Max(2, Math.Min(10, settings.SilenceTimeoutSeconds));
-            double silenceStopMs = timeoutSec * 1000.0;
-            double initialSilenceStopMs = silenceStopMs;
 
             try
             {
                 while (!ct.IsCancellationRequested && _isListeningActive)
                 {
-                    await Task.Delay(80, ct).ConfigureAwait(false);
+                    await Task.Delay(60, ct).ConfigureAwait(false);
                     if (ct.IsCancellationRequested || !_isListeningActive)
                     {
                         break;
                     }
 
                     long now = DateTime.UtcNow.Ticks;
-                    double silenceMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _lastSpeechTicks)).TotalMilliseconds;
-                    double chunkAgeMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _chunkStartTicks)).TotalMilliseconds;
-                    double sessionAgeMs = TimeSpan.FromTicks(now - Interlocked.Read(ref _sessionStartTicks)).TotalMilliseconds;
+                    bool isChunkInFlight = _inFlightChunkTask != null && !_inFlightChunkTask.IsCompleted;
 
-                    // 1. Live phrase flush on natural speech pause or max chunk duration
-                    if (_hasSpeechInChunk && ((silenceMs >= PhrasePauseMs && chunkAgeMs >= MinChunkDurationForPauseFlushMs) || chunkAgeMs >= MaxChunkDurationMs))
-                    {
-                        _hasSpeechInChunk = false;
-                        Interlocked.Exchange(ref _chunkStartTicks, now);
-                        await ProcessLiveChunkAsync(settings, ct).ConfigureAwait(false);
-                        continue;
-                    }
+                    var decision = _speechTracker.EvaluateTick(
+                        now,
+                        timeoutSec,
+                        isChunkInFlight,
+                        PhrasePauseMs,
+                        MinChunkDurationForPauseFlushMs,
+                        MaxChunkDurationMs);
 
-                    // 2. Exact 3s auto-stop: turns off if no speech starts within timeout OR after timeout of trailing silence
-                    bool reachedSilenceLimit = _hasSpeechInSession
-                        ? silenceMs >= silenceStopMs
-                        : sessionAgeMs >= initialSilenceStopMs;
-
-                    if (reachedSilenceLimit)
+                    if (decision.ShouldStopSilence)
                     {
                         var disp = Application.Current?.Dispatcher;
                         if (disp != null && !disp.HasShutdownStarted)
@@ -296,6 +310,12 @@ namespace UniversalVoiceTyping.App.Services
                             }));
                         }
                         break;
+                    }
+
+                    if (decision.ShouldFlushChunk)
+                    {
+                        _speechTracker.MarkChunkDispatched(now);
+                        _inFlightChunkTask = Task.Run(() => ProcessLiveChunkAsync(settings, ct), ct);
                     }
                 }
             }
@@ -320,7 +340,15 @@ namespace UniversalVoiceTyping.App.Services
 
         private async Task ProcessLiveChunkAsync(AppSettings settings, CancellationToken ct)
         {
-            await _transcribeGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await _transcribeGate.WaitAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
             try
             {
                 if (ct.IsCancellationRequested || !_isListeningActive)
@@ -353,6 +381,10 @@ namespace UniversalVoiceTyping.App.Services
 
                 InsertRecognizedPhrase(cleaned, settings, keepListeningState: true);
             }
+            catch (OperationCanceledException)
+            {
+                // Expected on stop/cancel
+            }
             finally
             {
                 _transcribeGate.Release();
@@ -363,10 +395,23 @@ namespace UniversalVoiceTyping.App.Services
         {
             if (_isBusy || _state != DictationState.Listening) return;
 
-            bool hadSpeechBeforeStop = _hasSpeechInSession;
+            bool hadSpeechBeforeStop = _speechTracker.HasSpeechInSession;
             _isBusy = true;
             _isListeningActive = false;
             CancelLiveMonitor();
+
+            if (!hadSpeechBeforeStop)
+            {
+                SetState(DictationState.Processing, "Stopping microphone (no speech detected)...");
+                await Task.Run(() => _engine.CancelCapture()).ConfigureAwait(true);
+                _isBusy = false;
+                SetState(
+                    DictationState.Idle,
+                    autoStoppedSilence
+                        ? "No speech heard for 3 seconds — stopped automatically. Tap mic to speak."
+                        : "No speech detected. Speak clearly and try again.");
+                return;
+            }
 
             SetState(DictationState.Processing, $"Finishing {GetLanguageLabel(settings.SelectedLanguageCode)} recognition...");
 
@@ -393,12 +438,8 @@ namespace UniversalVoiceTyping.App.Services
                 if (string.IsNullOrEmpty(cleaned))
                 {
                     string idleMsg = autoStoppedSilence
-                        ? (hadSpeechBeforeStop
-                            ? "Stopped automatically after silence. Tap mic to speak again."
-                            : "No speech heard — stopped automatically. Tap mic to speak.")
-                        : (hadSpeechBeforeStop
-                            ? "Finished speaking. Ready (Offline)."
-                            : "No speech detected. Speak clearly and try again.");
+                        ? "Stopped automatically after silence. Tap mic to speak again."
+                        : "Finished speaking. Ready (Offline).";
                     SetState(DictationState.Idle, idleMsg);
                     return;
                 }
@@ -510,7 +551,23 @@ namespace UniversalVoiceTyping.App.Services
 
             if (string.IsNullOrWhiteSpace(cleaned) ||
                 cleaned == "." || cleaned == ".." || cleaned == "..." || cleaned == "।" ||
-                CombiningMarksOnlyRegex.IsMatch(cleaned))
+                CombiningMarksOnlyRegex.IsMatch(cleaned) ||
+                !HasLetterOrDigitRegex.IsMatch(cleaned))
+            {
+                return string.Empty;
+            }
+
+            string normalizedForHallucination = cleaned.TrimEnd('.', '!', '?', ',', '।', ' ').ToLowerInvariant();
+            if (normalizedForHallucination == "thank you" ||
+                normalizedForHallucination == "thanks for watching" ||
+                normalizedForHallucination == "thank you for watching" ||
+                normalizedForHallucination == "thanks" ||
+                normalizedForHallucination == "you" ||
+                normalizedForHallucination == "bye" ||
+                normalizedForHallucination == "goodbye" ||
+                normalizedForHallucination == "mbc" ||
+                normalizedForHallucination == "amara.org" ||
+                normalizedForHallucination == "subtitles by")
             {
                 return string.Empty;
             }

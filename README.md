@@ -20,4 +20,4 @@ Choose:
 ## Project Structure
 
 - `.github/workflows/` — Automated Windows `.exe` builds (`build-windows.yml`), unit tests (`test.yml`), and versioned releases (`release.yml`)
-- `UniversalVoiceTyping/` — Native C# (.NET Framework 4.8 WPF/XAML) + C++17 (`whisper.cpp v1.6.2` SSE2/AVX2 + WASAPI/WinMM) desktop application source, Inno Setup 6 installer script, and documentation
+- `UniversalVoiceTyping/` — Native C# (.NET Framework 4.8 WPF/XAML) + C++17 (`whisper.cpp v1.7.6` SSE2/AVX2 + WASAPI/WinMM) desktop application source, Inno Setup 6 installer script, and documentation

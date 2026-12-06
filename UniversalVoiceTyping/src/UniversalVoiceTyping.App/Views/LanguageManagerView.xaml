@@ -8,7 +8,7 @@
                        FontSize="20"
                        FontWeight="Bold"
                        Foreground="#0F2547"/>
-            <TextBlock Text="One shared multilingual Whisper.cpp model unlocks offline voice typing for all four languages (bn, ar, en, ur). Internet is only used when downloading or verifying models."
+            <TextBlock Text="Choose Bangla Pro Q4 for highest offline Bengali accuracy, or any 4-language Whisper.cpp model (Medium Q5, Large v3 Turbo Q5, Small) for bn, ar, en, and ur together. Internet is only used to download models."
                        FontSize="12.5"
                        Foreground="#4E688D"
                        TextWrapping="Wrap"
@@ -105,8 +105,8 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- Shared Multilingual Model Packs -->
-            <TextBlock Text="Shared Multilingual Whisper.cpp Models (Official Hugging Face Source)"
+            <!-- Offline Speech Models -->
+            <TextBlock Text="Offline Speech Models (Official Hugging Face Sources)"
                        FontSize="14.5"
                        FontWeight="Bold"
                        Foreground="#0F2547"
@@ -162,6 +162,9 @@
                                             <TextBlock Text="{Binding Tier}" FontSize="14.5" FontWeight="Bold" Foreground="#0F2547"/>
                                             <Border Background="#E7F0FE" CornerRadius="5" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding SizeText}" FontSize="11" FontWeight="SemiBold" Foreground="#0F54BD"/>
+                                            </Border>
+                                            <Border Background="#F3F6FA" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ScopeBadge}" FontSize="10.5" FontWeight="SemiBold" Foreground="#355078"/>
                                             </Border>
                                             <Border Background="#E8F7EE" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center"
                                                     Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">

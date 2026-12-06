@@ -243,42 +243,34 @@ namespace UniversalVoiceTyping.App.Services
             try
             {
                 int structSize = Marshal.SizeOf(typeof(INPUT));
-                var batch = new List<INPUT>(64);
+                int effectiveDelay = Math.Max(1, delayMs);
+                var singleCharBatch = new List<INPUT>(4);
 
-                foreach (char ch in text)
+                for (int i = 0; i < text.Length; i++)
                 {
+                    singleCharBatch.Clear();
+                    char ch = text[i];
+
                     if (ch == '\n')
                     {
-                        batch.Add(MakeVirtualKeyInput(VK_RETURN, false));
-                        batch.Add(MakeVirtualKeyInput(VK_RETURN, true));
+                        singleCharBatch.Add(MakeVirtualKeyInput(VK_RETURN, false));
+                        singleCharBatch.Add(MakeVirtualKeyInput(VK_RETURN, true));
+                    }
+                    else if (char.IsHighSurrogate(ch) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    {
+                        char low = text[++i];
+                        singleCharBatch.Add(MakeUnicodeInput(ch, false));
+                        singleCharBatch.Add(MakeUnicodeInput(ch, true));
+                        singleCharBatch.Add(MakeUnicodeInput(low, false));
+                        singleCharBatch.Add(MakeUnicodeInput(low, true));
                     }
                     else
                     {
-                        batch.Add(MakeUnicodeInput(ch, false));
-                        batch.Add(MakeUnicodeInput(ch, true));
+                        singleCharBatch.Add(MakeUnicodeInput(ch, false));
+                        singleCharBatch.Add(MakeUnicodeInput(ch, true));
                     }
 
-                    if (batch.Count >= 32)
-                    {
-                        uint sent = SendInput((uint)batch.Count, batch.ToArray(), structSize);
-                        if (sent == 0)
-                        {
-                            int err = Marshal.GetLastWin32Error();
-                            return new TextInsertionOutcome
-                            {
-                                Success = false,
-                                MethodUsed = "Unicode SendInput",
-                                ErrorMessage = $"SendInput was blocked by the active window or OS security policy (Win32 error {err})."
-                            };
-                        }
-                        batch.Clear();
-                        if (delayMs > 0) Thread.Sleep(delayMs);
-                    }
-                }
-
-                if (batch.Count > 0)
-                {
-                    uint sent = SendInput((uint)batch.Count, batch.ToArray(), structSize);
+                    uint sent = SendInput((uint)singleCharBatch.Count, singleCharBatch.ToArray(), structSize);
                     if (sent == 0)
                     {
                         int err = Marshal.GetLastWin32Error();
@@ -286,8 +278,13 @@ namespace UniversalVoiceTyping.App.Services
                         {
                             Success = false,
                             MethodUsed = "Unicode SendInput",
-                            ErrorMessage = $"SendInput failed (Win32 error {err})."
+                            ErrorMessage = $"SendInput was blocked by the active window or OS security policy (Win32 error {err})."
                         };
+                    }
+
+                    if (i + 1 < text.Length)
+                    {
+                        Thread.Sleep(effectiveDelay);
                     }
                 }
 

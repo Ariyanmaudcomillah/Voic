@@ -15,7 +15,7 @@ namespace UniversalVoiceTyping.App.Settings
         public string SelectedLanguageCode { get; set; } = "bn";
 
         [DataMember]
-        public string SelectedModelId { get; set; } = "whisper-small";
+        public string SelectedModelId { get; set; } = "whisper-medium-q5";
 
         [DataMember]
         public string ModelStorageDirectory { get; set; } = GetDefaultModelDirectory();
@@ -63,7 +63,7 @@ namespace UniversalVoiceTyping.App.Settings
         public int UnicodeKeystrokeDelayMs { get; set; } = 1;
 
         [DataMember]
-        public int SettingsSchemaVersion { get; set; } = 2;
+        public int SettingsSchemaVersion { get; set; } = 3;
 
         [DataMember]
         public int InferenceThreads { get; set; } = GetSafeDefaultThreads();
@@ -82,6 +82,37 @@ namespace UniversalVoiceTyping.App.Settings
 
         [DataMember]
         public int SilenceTimeoutSeconds { get; set; } = 3;
+
+        [OnDeserializing]
+        private void OnDeserializing(StreamingContext context)
+        {
+            // DataContractJsonSerializer bypasses constructors and field initializers in .NET Framework 4.8.
+            // Resetting defaults here prevents missing properties in older settings.json from defaulting to false/0.
+            SelectedLanguageCode = "bn";
+            SelectedModelId = "whisper-medium-q5";
+            ModelStorageDirectory = GetDefaultModelDirectory();
+            SelectedMicrophoneId = string.Empty;
+            StartWithWindows = false;
+            MinimizeToTray = false;
+            ShowFloatingWidget = true;
+            FloatingWidgetAlwaysOnTop = true;
+            FloatingWidgetLeft = -1;
+            FloatingWidgetTop = -1;
+            HotkeyControl = true;
+            HotkeyShift = true;
+            HotkeyAlt = false;
+            HotkeyVirtualKey = 0x56;
+            HotkeyKeyDisplay = "V";
+            InsertionMethod = TextInsertionMethod.AutoUnicodeWithClipboardFallback;
+            UnicodeKeystrokeDelayMs = 1;
+            SettingsSchemaVersion = 1;
+            InferenceThreads = GetSafeDefaultThreads();
+            UseBeamSearch = false;
+            AppendTrailingSpace = true;
+            BengaliOutputMode = BengaliOutputMode.Unicode;
+            AutoLiveDictation = true;
+            SilenceTimeoutSeconds = 3;
+        }
 
         public static int GetSafeDefaultThreads()
         {

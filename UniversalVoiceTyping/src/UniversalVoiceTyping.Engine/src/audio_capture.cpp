@@ -350,7 +350,7 @@ void AudioCapture::push_pcm16k(const float* mono_samples, size_t count, uint32_t
     if (level_cb_ && !stop_requested_.load()) {
         auto now = std::chrono::steady_clock::now();
         if (last_level_emit_ == std::chrono::steady_clock::time_point{} ||
-            std::chrono::duration_cast<std::chrono::milliseconds>(now - last_level_emit_).count() >= 70) {
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - last_level_emit_).count() >= 50) {
             float emit_rms = pending_peak_rms_;
             pending_peak_rms_ = 0.0f;
             last_level_emit_ = now;

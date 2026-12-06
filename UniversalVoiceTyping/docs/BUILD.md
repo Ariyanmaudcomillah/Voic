@@ -11,7 +11,7 @@ This guide explains how to compile **Universal Voice Typing** (both the native C
    - **.NET desktop development** (includes `.NET Framework 4.8` targeting)
    - **Desktop development with C++** (MSVC `v143` toolset, Windows 10/11 SDK, CMake tools)
 3. **.NET 8 SDK** (or MSBuild 17+) for `dotnet build` / `dotnet test`.
-4. **Git** (for cloning `whisper.cpp` `v1.6.2`).
+4. **Git** (for cloning `whisper.cpp` `v1.7.6`).
 5. **Inno Setup 6** (optional, only needed to build the `.exe` installer).
 
 > **End users do NOT need Visual Studio, CMake, or Python.** End users only run the compiled `.exe` installer or portable `.zip`.
@@ -23,7 +23,7 @@ This guide explains how to compile **Universal Voice Typing** (both the native C
 Open PowerShell in the `UniversalVoiceTyping` repository root:
 
 ```powershell
-# Build x64 Release (fetches whisper.cpp v1.6.2, compiles SSE2 + AVX2 C++ DLLs, builds WPF app, runs unit tests)
+# Build x64 Release (fetches whisper.cpp v1.7.6, compiles SSE2 + AVX2 C++ DLLs, builds WPF app, runs unit tests)
 .\scripts\build-all.ps1 -Arch x64 -Configuration Release
 
 # Package Portable ZIP + Inno Setup Installer (if Inno Setup 6 is installed)

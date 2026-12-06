@@ -16,7 +16,7 @@ namespace UniversalVoiceTyping.Tests
         }
 
         [TestMethod]
-        public void Manifest_ContainsExactlyFourLanguages_AndSharedModels()
+        public void Manifest_ContainsExactlyFourLanguages_AndValidModels()
         {
             var manager = new ModelManagerService(GetManifestPath());
             Assert.AreEqual(4, manager.SupportedLanguages.Count);
@@ -24,14 +24,21 @@ namespace UniversalVoiceTyping.Tests
                 new[] { "bn", "ar", "en", "ur" },
                 manager.SupportedLanguages.Select(l => l.Code).ToArray());
 
-            Assert.IsTrue(manager.AvailableModels.Count >= 3);
+            Assert.IsTrue(manager.AvailableModels.Count >= 4);
+            Assert.IsTrue(manager.AvailableModels.Any(m => m.IsSharedMultilingual));
+            Assert.IsTrue(manager.AvailableModels.Any(m => m.Id == "whisper-bengali-medium-q4"));
+
+            var allCodes = new[] { "bn", "ar", "en", "ur" };
             foreach (var model in manager.AvailableModels)
             {
-                Assert.IsTrue(model.IsSharedMultilingual);
-                CollectionAssert.AreEquivalent(
-                    new[] { "bn", "ar", "en", "ur" },
-                    model.SupportedLanguageCodes.ToArray());
+                Assert.IsTrue(model.SupportedLanguageCodes.Count >= 1);
+                Assert.IsTrue(model.SupportedLanguageCodes.All(c => allCodes.Contains(c)));
+                if (model.IsSharedMultilingual)
+                {
+                    CollectionAssert.AreEquivalent(allCodes, model.SupportedLanguageCodes.ToArray());
+                }
                 Assert.IsTrue(model.ExpectedSizeBytes > 0);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(model.Sha256) && string.IsNullOrWhiteSpace(model.Sha1));
             }
         }
 

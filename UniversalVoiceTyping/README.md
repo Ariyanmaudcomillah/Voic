@@ -26,14 +26,14 @@ Universal Voice Typing runs quietly in the Windows System Tray with an optional 
 | English | English | `en` | Left-to-Right | Shared Multilingual Whisper.cpp |
 | Urdu | اردو | `ur` | Right-to-Left | Shared Multilingual Whisper.cpp |
 
-**One Download, Four Languages:** Whisper multilingual models (`ggml-tiny.bin`, `ggml-base.bin`, `ggml-small.bin`, `ggml-large-v3-turbo-q5_0.bin`) recognize all four languages from a single shared weight file. The Language Manager never forces duplicate downloads for the same shared model and verifies file sizes + SHA-256 / SHA-1 checksums before marking any language **Offline Ready**.
+**One Download, Four Languages — plus Bangla Pro Q4:** Whisper multilingual models (`ggml-medium-q5_0.bin`, `ggml-large-v3-turbo-q5_0.bin`, `ggml-small.bin`, `ggml-base.bin`, `ggml-tiny.bin`) recognize all four languages from a single shared weight file, while **`ggml-bengali-medium-q4_0.bin` (Bangla Pro Q4)** provides fine-tuned Bengali recognition (`bn`). All downloads are verified with byte sizes and SHA-256 / SHA-1 checksums before marking any language **Offline Ready**.
 
 ---
 
 ## 3. Architecture
 
-- **Desktop UI & Shell (`src/UniversalVoiceTyping.App`):** C# + **WPF/XAML** targeting **`.NET Framework 4.8`** (`net48`) for broad Windows 7 SP1–Windows 11 support, `System.Windows.Forms.NotifyIcon` for System Tray, `WS_EX_NOACTIVATE` floating microphone widget, Win32 `RegisterHotKey` global shortcuts, and `SendInput` (`KEYEVENTF_UNICODE`) + clipboard-preserving fallback for system-wide Unicode & RTL text insertion.
-- **Native Audio & Speech Engine (`src/UniversalVoiceTyping.Engine`):** C++17 DLL (`UniversalVoiceTyping.Engine.avx2.dll` and `UniversalVoiceTyping.Engine.sse2.dll`) wrapping **`whisper.cpp` `v1.6.2`** on CPU, **WASAPI** audio capture with **WinMM** fallback, real-time 16 kHz mono float32 resampling, and runtime `CPUID` + `XGETBV` dispatch.
+- **Desktop UI & Shell (`src/UniversalVoiceTyping.App`):** C# + **WPF/XAML** targeting **`.NET Framework 4.8`** (`net48`) for broad Windows 7 SP1–Windows 11 support, `System.Windows.Forms.NotifyIcon` for System Tray, `WS_EX_NOACTIVATE` floating microphone widget, Win32 `RegisterHotKey` global shortcuts, Unicode-to-Bijoy (`SutonnyMJ`) converter, and `SendInput` (`KEYEVENTF_UNICODE`) + clipboard-preserving fallback for system-wide Unicode & RTL text insertion.
+- **Native Audio & Speech Engine (`src/UniversalVoiceTyping.Engine`):** C++17 DLL (`UniversalVoiceTyping.Engine.avx2.dll` and `UniversalVoiceTyping.Engine.sse2.dll`) wrapping **`whisper.cpp` `v1.7.6`** on CPU, **WASAPI** audio capture with **WinMM** fallback, real-time 16 kHz mono float32 resampling, 20ms frame VAD gating, and runtime `CPUID` + `XGETBV` dispatch.
 - **Automated Tests (`src/UniversalVoiceTyping.Tests`):** MSTest suite verifying manifest rules, SHA-256 corruption detection, Bengali/Arabic/Urdu Unicode normalization, hotkey validation, and settings recovery.
 
 ---
@@ -95,8 +95,8 @@ dotnet test .\src\UniversalVoiceTyping.Tests\UniversalVoiceTyping.Tests.csproj -
 1. Download `UniversalVoiceTyping-1.0.0-win-x64-Setup.exe` (or the portable `.zip`) from Releases.
 2. Run the installer (works per-user without requiring Administrator rights).
 3. Launch **Universal Voice Typing**, read the Bengali welcome screen, and click **Continue**.
-4. Open **Language Manager**, choose **Small (Recommended)** (or Base/Tiny for low-RAM PCs), and click **Download**.
-5. Focus any text box (Word, Notepad, Chrome, etc.) and press **`Ctrl + Shift + V`** to speak and type offline.
+4. Open **Language Manager**, download **Bangla Pro Q4** (for highest offline Bengali accuracy) or **Medium Q5** / **Large v3 Turbo Q5** (for all 4 languages).
+5. Focus any text box (Word, Notepad, Chrome, etc.) and press **`Ctrl + Shift + V`** (or tap the floating mic) to speak and type live offline.
 
 For a simple Bengali guide, see [`docs/USER-GUIDE-BN.md`](docs/USER-GUIDE-BN.md).
 

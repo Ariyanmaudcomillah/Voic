@@ -85,11 +85,20 @@ def check_manifest(root: Path) -> list[str]:
     models = data.get("models", [])
     if not models:
         errors.append("Manifest contains zero models")
+    shared_count = 0
+    valid_lang_set = {"ar", "bn", "en", "ur"}
     for m in models:
-        if not m.get("isSharedMultilingual"):
-            errors.append(f"Model {m.get('id')} is not marked shared multilingual")
+        supported = m.get("supportedLanguageCodes", [])
+        if not supported or not set(supported).issubset(valid_lang_set):
+            errors.append(f"Model {m.get('id')} has invalid supportedLanguageCodes: {supported}")
+        if m.get("isSharedMultilingual"):
+            if set(supported) != valid_lang_set:
+                errors.append(f"Shared model {m.get('id')} must support all 4 languages, got {supported}")
+            shared_count += 1
         if not (m.get("sha256") or m.get("sha1")):
             errors.append(f"Model {m.get('id')} lacks checksum")
+    if shared_count == 0:
+        errors.append("Manifest must include at least one shared multilingual model covering all 4 languages")
     return errors
 
 

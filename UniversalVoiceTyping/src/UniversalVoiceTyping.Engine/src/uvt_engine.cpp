@@ -133,15 +133,39 @@ static bool has_speech_energy(const std::vector<float>& pcm) {
     if (pcm.size() < 3200) { // < 0.20s at 16kHz
         return false;
     }
-    double sum_sq = 0.0;
-    float peak = 0.0f;
-    for (float s : pcm) {
-        float a = s < 0.0f ? -s : s;
-        if (a > peak) peak = a;
-        sum_sq += static_cast<double>(s) * static_cast<double>(s);
+
+    constexpr size_t kFrameSize = 320; // 20ms at 16kHz
+    size_t active_frames = 0;
+    float global_peak = 0.0f;
+    double active_sum_sq = 0.0;
+    size_t active_samples = 0;
+
+    for (size_t start = 0; start < pcm.size(); start += kFrameSize) {
+        size_t end = std::min(pcm.size(), start + kFrameSize);
+        size_t count = end - start;
+        double frame_sq = 0.0;
+        float frame_peak = 0.0f;
+        for (size_t i = start; i < end; ++i) {
+            float s = pcm[i];
+            float a = s < 0.0f ? -s : s;
+            if (a > frame_peak) frame_peak = a;
+            frame_sq += static_cast<double>(s) * static_cast<double>(s);
+        }
+        if (frame_peak > global_peak) global_peak = frame_peak;
+        double frame_rms = std::sqrt(frame_sq / static_cast<double>(count));
+        if (frame_rms >= 0.010 || (frame_peak >= 0.025f && frame_rms >= 0.0055)) {
+            ++active_frames;
+            active_sum_sq += frame_sq;
+            active_samples += count;
+        }
     }
-    double rms = std::sqrt(sum_sq / static_cast<double>(pcm.size()));
-    return (peak >= 0.008f) && (rms >= 0.0018);
+
+    if (active_frames < 3 || active_samples == 0 || global_peak < 0.022f) {
+        return false;
+    }
+
+    double active_rms = std::sqrt(active_sum_sq / static_cast<double>(active_samples));
+    return active_rms >= 0.008;
 }
 
 UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(
