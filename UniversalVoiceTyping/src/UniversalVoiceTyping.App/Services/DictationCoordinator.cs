@@ -11,9 +11,9 @@ namespace UniversalVoiceTyping.App.Services
 {
     public sealed class DictationCoordinator
     {
-        private const float SpeechLevelThreshold = 0.035f;
-        private const double PhrasePauseMs = 700.0;
-        private const double MaxChunkDurationMs = 6500.0;
+        private const float SpeechLevelThreshold = 0.012f;
+        private const double PhrasePauseMs = 650.0;
+        private const double MaxChunkDurationMs = 5000.0;
 
         private static readonly Regex WhisperArtifactRegex = new Regex(
             @"\[(?:BLANK_AUDIO|SILENCE|MUSIC|APPLAUSE|NOISE|INAUDIBLE|LAUGHTER)\]|\((?:blank audio|silence|music|applause|inaudible)\)",
@@ -29,7 +29,7 @@ namespace UniversalVoiceTyping.App.Services
         private DictationState _state = DictationState.ModelNotReady;
         private string _statusMessage = "Checking speech model...";
         private string _lastRecognizedText = string.Empty;
-        private bool _isBusy;
+        private volatile bool _isBusy;
         private volatile bool _isListeningActive;
 
         private CancellationTokenSource? _liveSessionCts;
@@ -41,6 +41,7 @@ namespace UniversalVoiceTyping.App.Services
 
         public event Action<DictationState, string>? StateChanged;
         public event Action<string>? LastRecognizedTextChanged;
+        public event Action<string>? InAppPadTextProduced;
 
         public DictationState CurrentState => _state;
         public string StatusMessage => _statusMessage;
@@ -93,7 +94,7 @@ namespace UniversalVoiceTyping.App.Services
                 return false;
             }
 
-            var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model);
+            var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model, verifyFullChecksum: false);
             if (!verification.IsValid)
             {
                 SetState(DictationState.ModelNotReady, verification.Message);
@@ -101,15 +102,72 @@ namespace UniversalVoiceTyping.App.Services
             }
 
             string path = _modelManager.GetModelFilePath(settings.ModelStorageDirectory, model);
-            if (!_engine.LoadModel(path, out string err))
+            if (!(_engine.IsModelPathInUse(path) && _engine.IsModelLoaded))
             {
-                SetState(DictationState.Error, err);
-                return false;
+                if (!_engine.LoadModel(path, out string err))
+                {
+                    SetState(DictationState.Error, err);
+                    return false;
+                }
             }
 
             string formatSuffix = GetFormatLabel(settings);
             SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready to use (Offline)");
             return true;
+        }
+
+        public async Task<bool> RefreshModelReadinessAsync(AppSettings settings)
+        {
+            if (_state == DictationState.Listening || _state == DictationState.Processing)
+            {
+                return _engine.IsModelLoaded;
+            }
+
+            var model = _modelManager.GetModelById(settings.SelectedModelId);
+            if (model == null)
+            {
+                DispatchUi(() => SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model."));
+                return false;
+            }
+
+            var check = await Task.Run(() =>
+            {
+                var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model, verifyFullChecksum: false);
+                if (!verification.IsValid)
+                {
+                    return (ok: false, isError: false, message: verification.Message);
+                }
+
+                string path = _modelManager.GetModelFilePath(settings.ModelStorageDirectory, model);
+                if (!(_engine.IsModelPathInUse(path) && _engine.IsModelLoaded))
+                {
+                    if (!_engine.LoadModel(path, out string err))
+                    {
+                        return (ok: false, isError: true, message: err);
+                    }
+                }
+
+                return (ok: true, isError: false, message: string.Empty);
+            }).ConfigureAwait(false);
+
+            DispatchUi(() =>
+            {
+                if (_state == DictationState.Listening || _state == DictationState.Processing)
+                {
+                    return;
+                }
+                if (!check.ok)
+                {
+                    SetState(check.isError ? DictationState.Error : DictationState.ModelNotReady, check.message);
+                }
+                else
+                {
+                    string formatSuffix = GetFormatLabel(settings);
+                    SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready to use (Offline)");
+                }
+            });
+
+            return check.ok;
         }
 
         public void ToggleDictation(AppSettings settings)
@@ -122,17 +180,38 @@ namespace UniversalVoiceTyping.App.Services
             }
             else
             {
-                StartListening(settings);
+                _ = StartListeningAsync(settings);
             }
         }
 
         public void StartListening(AppSettings settings)
         {
+            _ = StartListeningAsync(settings);
+        }
+
+        public async Task StartListeningAsync(AppSettings settings)
+        {
             if (_isBusy || _state == DictationState.Listening) return;
 
-            if (!RefreshModelReadiness(settings))
+            var model = _modelManager.GetModelById(settings.SelectedModelId);
+            if (model == null)
             {
+                SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model.");
                 return;
+            }
+
+            string path = _modelManager.GetModelFilePath(settings.ModelStorageDirectory, model);
+            bool alreadyLoaded = _engine.IsModelPathInUse(path) && _engine.IsModelLoaded;
+            if (!alreadyLoaded)
+            {
+                _isBusy = true;
+                SetState(DictationState.Processing, $"Loading {GetLanguageLabel(settings.SelectedLanguageCode)} offline model...");
+                bool loaded = await RefreshModelReadinessAsync(settings).ConfigureAwait(true);
+                _isBusy = false;
+                if (!loaded)
+                {
+                    return;
+                }
             }
 
             CancelLiveMonitor();
@@ -250,6 +329,14 @@ namespace UniversalVoiceTyping.App.Services
                 int threads = settings.InferenceThreads;
                 bool beam = settings.UseBeamSearch;
 
+                DispatchUi(() =>
+                {
+                    if (_isListeningActive)
+                    {
+                        SetState(DictationState.Listening, $"Converting {GetLanguageLabel(langCode)} speech to text...");
+                    }
+                });
+
                 bool ok = _engine.TakeChunkAndTranscribe(langCode, threads, beam, out string text, out string err);
                 if (!ok)
                 {
@@ -354,14 +441,38 @@ namespace UniversalVoiceTyping.App.Services
                 {
                     _lastRecognizedText = cleanedUnicodeText;
                     LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
-                    outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+                    if (TextInsertionService.IsOwnProcessForegroundWindow())
+                    {
+                        InAppPadTextProduced?.Invoke(textToType);
+                        outcome = new TextInsertionOutcome
+                        {
+                            Success = true,
+                            MethodUsed = useBijoy ? "Quick Live Pad (Bijoy)" : "Quick Live Pad"
+                        };
+                    }
+                    else
+                    {
+                        outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+                    }
                 });
             }
             else
             {
                 _lastRecognizedText = cleanedUnicodeText;
                 LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
-                outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+                if (TextInsertionService.IsOwnProcessForegroundWindow())
+                {
+                    InAppPadTextProduced?.Invoke(textToType);
+                    outcome = new TextInsertionOutcome
+                    {
+                        Success = true,
+                        MethodUsed = useBijoy ? "Quick Live Pad (Bijoy)" : "Quick Live Pad"
+                    };
+                }
+                else
+                {
+                    outcome = _textInsertion.InsertText(textToType, settings.InsertionMethod, settings.UnicodeKeystrokeDelayMs);
+                }
             }
 
             DispatchUi(() =>
@@ -397,6 +508,14 @@ namespace UniversalVoiceTyping.App.Services
             {
                 _ = StopAndTranscribeAsync(settings, autoStoppedSilence: false);
             }
+        }
+
+        public void AbortImmediately()
+        {
+            _isListeningActive = false;
+            _isBusy = false;
+            CancelLiveMonitor();
+            _engine.CancelCapture();
         }
 
         public static string CleanRecognizedText(string? rawText)

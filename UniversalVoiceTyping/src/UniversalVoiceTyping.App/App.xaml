@@ -108,11 +108,6 @@
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="14"/>
-            <Setter Property="Effect">
-                <Setter.Value>
-                    <DropShadowEffect Color="#14448A" Opacity="0.06" BlurRadius="12" ShadowDepth="2"/>
-                </Setter.Value>
-            </Setter>
         </Style>
     </Application.Resources>
 </Application>

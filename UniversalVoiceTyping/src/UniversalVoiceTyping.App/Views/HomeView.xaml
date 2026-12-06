@@ -38,16 +38,13 @@
                                         <ScaleTransform ScaleX="{Binding MicWaveInnerScale}" ScaleY="{Binding MicWaveInnerScale}"/>
                                     </Ellipse.RenderTransform>
                                 </Ellipse>
-                                <Ellipse x:Name="CoreCircle" Width="126" Height="126">
+                                <Ellipse x:Name="CoreCircle" Width="126" Height="126" Stroke="#A8CCFB" StrokeThickness="2">
                                     <Ellipse.Fill>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                             <GradientStop Color="#2494FF" Offset="0"/>
                                             <GradientStop Color="#095CD6" Offset="1"/>
                                         </LinearGradientBrush>
                                     </Ellipse.Fill>
-                                    <Ellipse.Effect>
-                                        <DropShadowEffect Color="#0B5ED7" Opacity="0.32" BlurRadius="18" ShadowDepth="4"/>
-                                    </Ellipse.Effect>
                                 </Ellipse>
                                 <Path x:Name="HeroMicGlyph"
                                       Data="M12,2 A3,3 0 0,1 15,5 V11 A3,3 0 0,1 9,11 V5 A3,3 0 0,1 12,2 Z M7,10 A1,1 0 0,0 5,10 A7,7 0 0,0 11,16.92 V20 H8 A1,1 0 0,0 8,22 H16 A1,1 0 0,0 16,20 H13 V16.92 A7,7 0 0,0 19,10 A1,1 0 0,0 17,10 A5,5 0 0,1 7,10 Z"
@@ -327,6 +324,7 @@
                 </DockPanel>
                 <TextBox x:Name="PracticePadBox"
                          Text="{Binding PracticePadText, UpdateSourceTrigger=PropertyChanged}"
+                         TextChanged="PracticePadBox_TextChanged"
                          Height="48"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
@@ -336,6 +334,12 @@
                          BorderBrush="#DCE7F7"
                          BorderThickness="1"
                          Background="#FAFCFF"/>
+                <TextBlock Text="{Binding LastRecognizedText, StringFormat=Last Heard: {0}}"
+                           Visibility="{Binding LastRecognizedText, Converter={StaticResource StrNotEmptyToVis}}"
+                           FontSize="11"
+                           Foreground="#0F54BD"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="2,4,2,0"/>
             </StackPanel>
         </Border>
 

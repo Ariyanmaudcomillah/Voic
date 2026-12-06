@@ -13,13 +13,10 @@
         Topmost="True">
     <Border CornerRadius="16"
             Background="#F7FAFF"
-            BorderBrush="#CFE0F7"
-            BorderThickness="1.2"
+            BorderBrush="#B3CBEB"
+            BorderThickness="1.5"
             MouseLeftButtonDown="WidgetSurface_MouseLeftButtonDown"
-            Margin="6">
-        <Border.Effect>
-            <DropShadowEffect Color="#14448A" Opacity="0.20" BlurRadius="14" ShadowDepth="3"/>
-        </Border.Effect>
+            Margin="4">
         <Grid Margin="10,8,10,9">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>

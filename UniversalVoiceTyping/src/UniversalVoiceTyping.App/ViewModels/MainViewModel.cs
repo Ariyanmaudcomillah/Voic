@@ -101,6 +101,7 @@ namespace UniversalVoiceTyping.App.ViewModels
         private bool _hasHotkeyError;
         private string _languageManagerMessage = string.Empty;
         private string _practicePadText = string.Empty;
+        private int _lastLevelTick;
         private CancellationTokenSource? _downloadCts;
 
         public event Action? ReplayWelcomeRequested;
@@ -200,8 +201,30 @@ namespace UniversalVoiceTyping.App.ViewModels
                 }
             };
 
+            _coordinator.InAppPadTextProduced += text =>
+            {
+                var disp = Application.Current?.Dispatcher;
+                if (disp != null && !disp.HasShutdownStarted)
+                {
+                    disp.BeginInvoke(new Action(() =>
+                    {
+                        if (!string.IsNullOrEmpty(text))
+                        {
+                            PracticePadText = (PracticePadText ?? string.Empty) + text;
+                        }
+                    }));
+                }
+            };
+
             _audio.InputLevelChanged += lvl =>
             {
+                int tick = Environment.TickCount;
+                if (lvl > 0.001f && unchecked(tick - _lastLevelTick) < 55)
+                {
+                    return;
+                }
+                _lastLevelTick = tick;
+
                 var disp = Application.Current?.Dispatcher;
                 if (disp != null && !disp.HasShutdownStarted)
                 {
@@ -247,8 +270,24 @@ namespace UniversalVoiceTyping.App.ViewModels
                 }
             };
 
-            RefreshLanguageAndModelStates();
-            RefreshMicrophones();
+            Microphones.Add(new AudioInputDevice { Id = string.Empty, Name = "System Default Microphone", IsDefault = true });
+            RefreshModelListFast();
+            _ = InitializeStartupAsync();
+        }
+
+        private async Task InitializeStartupAsync()
+        {
+            await RefreshMicrophonesAsync().ConfigureAwait(false);
+            await _coordinator.RefreshModelReadinessAsync(_settings).ConfigureAwait(false);
+            var disp = Application.Current?.Dispatcher;
+            if (disp != null && !disp.HasShutdownStarted)
+            {
+                _ = disp.BeginInvoke(new Action(() =>
+                {
+                    OnPropertyChanged(nameof(OsEnvironmentSummary));
+                    TrayStateRefreshRequested?.Invoke();
+                }));
+            }
         }
 
         private void PopulateStaticData()
@@ -535,7 +574,7 @@ namespace UniversalVoiceTyping.App.ViewModels
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(IsBijoyMode));
                     OnPropertyChanged(nameof(BengaliFormatBadgeText));
-                    _coordinator.RefreshModelReadiness(_settings);
+                    _ = _coordinator.RefreshModelReadinessAsync(_settings);
                     TrayStateRefreshRequested?.Invoke();
                 }
             }
@@ -664,7 +703,7 @@ namespace UniversalVoiceTyping.App.ViewModels
             OnPropertyChanged(nameof(SelectedLanguageCode));
             OnPropertyChanged(nameof(SelectedLanguageDisplay));
             OnPropertyChanged(nameof(IsBengaliSelected));
-            _coordinator.RefreshModelReadiness(_settings);
+            _ = _coordinator.RefreshModelReadinessAsync(_settings);
             TrayStateRefreshRequested?.Invoke();
         }
 
@@ -695,16 +734,24 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         public void RefreshLanguageAndModelStates()
         {
+            RefreshModelListFast();
+            _ = _coordinator.RefreshModelReadinessAsync(_settings);
+            OnPropertyChanged(nameof(OsEnvironmentSummary));
+            TrayStateRefreshRequested?.Invoke();
+        }
+
+        private void RefreshModelListFast()
+        {
             var activeModel = _modelManager.GetModelById(_settings.SelectedModelId);
             bool activeModelValid = false;
 
             foreach (var modelVm in Models)
             {
-                var check = _modelManager.InspectInstalledModel(_settings.ModelStorageDirectory, modelVm.ManifestEntry);
+                var check = _modelManager.InspectInstalledModel(_settings.ModelStorageDirectory, modelVm.ManifestEntry, verifyFullChecksum: false);
                 modelVm.IsInstalled = check.IsValid;
                 modelVm.IsActive = string.Equals(modelVm.Id, _settings.SelectedModelId, StringComparison.OrdinalIgnoreCase);
                 modelVm.StatusText = check.IsValid
-                    ? (modelVm.IsActive ? "Active & Verified (Offline Ready)" : "Installed & Verified")
+                    ? (modelVm.IsActive ? "Active & Ready (Offline)" : "Installed & Ready")
                     : check.Message;
 
                 if (modelVm.IsActive && check.IsValid)
@@ -735,10 +782,6 @@ namespace UniversalVoiceTyping.App.ViewModels
                         : "No speech model selected";
                 }
             }
-
-            _coordinator.RefreshModelReadiness(_settings);
-            OnPropertyChanged(nameof(OsEnvironmentSummary));
-            TrayStateRefreshRequested?.Invoke();
         }
 
         private async Task DownloadModelAsync(ModelTierViewModel modelVm)
@@ -822,18 +865,34 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         private void RefreshMicrophones()
         {
-            Microphones.Clear();
-            Microphones.Add(new AudioInputDevice { Id = string.Empty, Name = "System Default Microphone", IsDefault = true });
+            _ = RefreshMicrophonesAsync();
+        }
 
-            var devices = _audio.GetMicrophones(out string err);
-            foreach (var d in devices)
+        private async Task RefreshMicrophonesAsync()
+        {
+            var result = await Task.Run(() =>
             {
-                Microphones.Add(d);
-            }
+                var devices = _audio.GetMicrophones(out string err);
+                return (devices, err);
+            }).ConfigureAwait(false);
 
-            MicStatusMessage = string.IsNullOrWhiteSpace(err)
-                ? $"Detected {devices.Count} active microphone(s)."
-                : err;
+            var disp = Application.Current?.Dispatcher;
+            if (disp != null && !disp.HasShutdownStarted)
+            {
+                _ = disp.BeginInvoke(new Action(() =>
+                {
+                    Microphones.Clear();
+                    Microphones.Add(new AudioInputDevice { Id = string.Empty, Name = "System Default Microphone", IsDefault = true });
+                    foreach (var d in result.devices)
+                    {
+                        Microphones.Add(d);
+                    }
+
+                    MicStatusMessage = string.IsNullOrWhiteSpace(result.err)
+                        ? $"Detected {result.devices.Count} active microphone(s)."
+                        : result.err;
+                }));
+            }
         }
 
         private void ToggleMicTest()

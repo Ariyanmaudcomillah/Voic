@@ -63,6 +63,10 @@ namespace UniversalVoiceTyping.Tests
                 };
 
                 var manager = new ModelManagerService(GetManifestPath());
+                var fastResult = manager.InspectInstalledModel(tempDir, entry, verifyFullChecksum: false);
+                Assert.IsTrue(fastResult.IsValid);
+                Assert.AreEqual(ModelInstallStatus.ReadyOffline, fastResult.Status);
+
                 var validResult = manager.InspectInstalledModel(tempDir, entry);
                 Assert.IsTrue(validResult.IsValid);
                 Assert.AreEqual(ModelInstallStatus.ReadyOffline, validResult.Status);

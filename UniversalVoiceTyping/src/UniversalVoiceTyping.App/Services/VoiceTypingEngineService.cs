@@ -162,23 +162,34 @@ namespace UniversalVoiceTyping.App.Services
             recognizedText = string.Empty;
             lock (_sync)
             {
-                if (!IsInitialized)
+                if (_disposed || !IsInitialized)
                 {
                     errorMessage = "Native speech engine is not initialized.";
                     return false;
                 }
 
+                int effectiveThreads = ClampInferenceThreads(threads);
                 byte[] textBuf = new byte[65536];
                 byte[] errBuf = new byte[512];
-                int rc = _library!.StopCaptureAndTranscribe(
-                    _handle,
-                    languageCode,
-                    Math.Max(1, threads),
-                    useBeamSearch ? 1 : 0,
-                    textBuf,
-                    textBuf.Length,
-                    errBuf,
-                    errBuf.Length);
+                ThreadPriority prevPriority = Thread.CurrentThread.Priority;
+                int rc;
+                try
+                {
+                    Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                    rc = _library!.StopCaptureAndTranscribe(
+                        _handle,
+                        languageCode,
+                        effectiveThreads,
+                        useBeamSearch ? 1 : 0,
+                        textBuf,
+                        textBuf.Length,
+                        errBuf,
+                        errBuf.Length);
+                }
+                finally
+                {
+                    try { Thread.CurrentThread.Priority = prevPriority; } catch { }
+                }
 
                 if (rc != NativeEngineInterop.UVT_OK)
                 {
@@ -205,23 +216,34 @@ namespace UniversalVoiceTyping.App.Services
             recognizedText = string.Empty;
             lock (_sync)
             {
-                if (!IsInitialized)
+                if (_disposed || !IsInitialized)
                 {
                     errorMessage = "Native speech engine is not initialized.";
                     return false;
                 }
 
+                int effectiveThreads = ClampInferenceThreads(threads);
                 byte[] textBuf = new byte[65536];
                 byte[] errBuf = new byte[512];
-                int rc = _library!.TakeChunkAndTranscribe(
-                    _handle,
-                    languageCode,
-                    Math.Max(1, threads),
-                    useBeamSearch ? 1 : 0,
-                    textBuf,
-                    textBuf.Length,
-                    errBuf,
-                    errBuf.Length);
+                ThreadPriority prevPriority = Thread.CurrentThread.Priority;
+                int rc;
+                try
+                {
+                    Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+                    rc = _library!.TakeChunkAndTranscribe(
+                        _handle,
+                        languageCode,
+                        effectiveThreads,
+                        useBeamSearch ? 1 : 0,
+                        textBuf,
+                        textBuf.Length,
+                        errBuf,
+                        errBuf.Length);
+                }
+                finally
+                {
+                    try { Thread.CurrentThread.Priority = prevPriority; } catch { }
+                }
 
                 if (rc != NativeEngineInterop.UVT_OK)
                 {
@@ -238,32 +260,59 @@ namespace UniversalVoiceTyping.App.Services
             }
         }
 
+        private static int ClampInferenceThreads(int requestedThreads)
+        {
+            int maxSafe = Environment.ProcessorCount >= 2 ? Environment.ProcessorCount - 1 : 1;
+            return Math.Max(1, Math.Min(requestedThreads, maxSafe));
+        }
+
         public void CancelCapture()
         {
-            lock (_sync)
+            if (_disposed) return;
+            var lib = _library;
+            IntPtr handle = _handle;
+            if (lib != null && handle != IntPtr.Zero)
             {
-                if (_library != null && _handle != IntPtr.Zero)
+                try
                 {
-                    _library.CancelCapture(_handle);
+                    lib.CancelCapture(handle);
+                }
+                catch
+                {
+                    // Ignore transient cancellation race during shutdown
                 }
             }
         }
 
         public void Dispose()
         {
-            lock (_sync)
+            if (_disposed) return;
+            _disposed = true;
+
+            var lib = _library;
+            IntPtr handle = _handle;
+            if (lib != null && handle != IntPtr.Zero)
             {
-                if (_disposed) return;
-                _disposed = true;
-                if (_library != null && _handle != IntPtr.Zero)
+                try { lib.CancelCapture(handle); } catch { }
+            }
+
+            if (Monitor.TryEnter(_sync, 150))
+            {
+                try
                 {
-                    _library.CancelCapture(_handle);
-                    _library.Destroy(_handle);
-                    _handle = IntPtr.Zero;
+                    if (_library != null && _handle != IntPtr.Zero)
+                    {
+                        _library.Destroy(_handle);
+                        _handle = IntPtr.Zero;
+                    }
+                    _library?.Dispose();
+                    _library = null;
+                    _loadedModelPath = string.Empty;
                 }
-                _library?.Dispose();
-                _library = null;
-                _loadedModelPath = string.Empty;
+                finally
+                {
+                    Monitor.Exit(_sync);
+                }
             }
         }
     }

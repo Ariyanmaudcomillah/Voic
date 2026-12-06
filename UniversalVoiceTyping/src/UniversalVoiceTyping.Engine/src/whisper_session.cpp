@@ -153,16 +153,30 @@ bool WhisperSession::transcribe(
         return true; // Nothing recorded
     }
 
-    // Pad audio shorter than 1.0s (16000 samples) because Whisper expects >= 1s segments
-    std::vector<float> padded;
-    const float* audio_ptr = pcm16k;
-    int audio_len = sample_count;
-    if (audio_len < 16000) {
-        padded.assign(16000, 0.0f);
-        std::copy(pcm16k, pcm16k + audio_len, padded.begin());
-        audio_ptr = padded.data();
-        audio_len = 16000;
+    // Pad audio shorter than 1.0s (16000 samples) because Whisper expects >= 1s segments,
+    // and gently boost quiet laptop microphones into Whisper's reliable dynamic range.
+    float peak = 0.0f;
+    for (int i = 0; i < sample_count; ++i) {
+        float a = pcm16k[i] < 0.0f ? -pcm16k[i] : pcm16k[i];
+        if (a > peak) peak = a;
     }
+
+    float gain = 1.0f;
+    if (peak > 0.001f && peak < 0.25f) {
+        gain = std::min(12.0f, 0.55f / peak);
+    }
+
+    int target_len = std::max(16000, sample_count);
+    std::vector<float> prepared(static_cast<size_t>(target_len), 0.0f);
+    for (int i = 0; i < sample_count; ++i) {
+        float v = pcm16k[i] * gain;
+        if (v > 0.95f) v = 0.95f;
+        else if (v < -0.95f) v = -0.95f;
+        prepared[static_cast<size_t>(i)] = v;
+    }
+
+    const float* audio_ptr = prepared.data();
+    int audio_len = target_len;
 
     whisper_full_params wparams = whisper_full_default_params(
         use_beam_search ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
@@ -178,10 +192,12 @@ bool WhisperSession::transcribe(
     wparams.print_realtime = false;
     wparams.print_timestamps = false;
     wparams.suppress_blank = true;
-    wparams.no_speech_thold = 0.6f;
+    wparams.no_speech_thold = 0.85f;
+    wparams.temperature = 0.0f;
+    wparams.temperature_inc = 0.0f; // Prevent 6x fallback retry loop that freezes low-power CPUs
 
     if (use_beam_search) {
-        wparams.beam_search.beam_size = 3;
+        wparams.beam_search.beam_size = 2;
     }
 
     int rc = whisper_full(ctx_, wparams, audio_ptr, audio_len);

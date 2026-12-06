@@ -269,6 +269,8 @@ int32_t AudioCapture::start(
     level_cb_ = level_cb;
     error_cb_ = error_cb;
     user_data_ = user_data;
+    last_level_emit_ = std::chrono::steady_clock::time_point{};
+    pending_peak_rms_ = 0.0f;
     stop_requested_.store(false);
 
     std::wstring dev_id = device_id_or_null ? device_id_or_null : L"";
@@ -342,8 +344,18 @@ void AudioCapture::push_pcm16k(const float* mono_samples, size_t count, uint32_t
     if (!mono_samples || count == 0 || src_rate == 0) return;
 
     float rms = compute_rms(mono_samples, count);
+    if (rms > pending_peak_rms_) {
+        pending_peak_rms_ = rms;
+    }
     if (level_cb_ && !stop_requested_.load()) {
-        level_cb_(rms, user_data_);
+        auto now = std::chrono::steady_clock::now();
+        if (last_level_emit_ == std::chrono::steady_clock::time_point{} ||
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - last_level_emit_).count() >= 70) {
+            float emit_rms = pending_peak_rms_;
+            pending_peak_rms_ = 0.0f;
+            last_level_emit_ = now;
+            level_cb_(emit_rms, user_data_);
+        }
     }
 
     if (!record_samples) {

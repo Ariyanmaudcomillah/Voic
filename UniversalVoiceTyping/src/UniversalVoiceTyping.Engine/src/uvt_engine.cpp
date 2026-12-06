@@ -130,7 +130,7 @@ UVT_API int32_t UVT_CALL uvt_start_capture(
 }
 
 static bool has_speech_energy(const std::vector<float>& pcm) {
-    if (pcm.size() < 4800) { // < 0.30s at 16kHz
+    if (pcm.size() < 3200) { // < 0.20s at 16kHz
         return false;
     }
     double sum_sq = 0.0;
@@ -141,7 +141,7 @@ static bool has_speech_energy(const std::vector<float>& pcm) {
         sum_sq += static_cast<double>(s) * static_cast<double>(s);
     }
     double rms = std::sqrt(sum_sq / static_cast<double>(pcm.size()));
-    return (peak >= 0.012f) && (rms >= 0.0035);
+    return (peak >= 0.0035f) && (rms >= 0.0008);
 }
 
 UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(

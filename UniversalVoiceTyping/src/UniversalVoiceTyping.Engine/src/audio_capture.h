@@ -2,6 +2,7 @@
 
 #include "uvt_engine.h"
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -48,6 +49,9 @@ private:
     std::vector<float> pcm16k_buffer_;
     double resample_pos_ = 0.0;
     float prev_sample_ = 0.0f;
+
+    std::chrono::steady_clock::time_point last_level_emit_{};
+    float pending_peak_rms_ = 0.0f;
 
     UvtLevelCallback level_cb_ = nullptr;
     UvtErrorCallback error_cb_ = nullptr;

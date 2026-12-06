@@ -30,6 +30,7 @@ namespace UniversalVoiceTyping.App.FloatingWidget
 
         private DictationState _currentState = DictationState.Idle;
         private int _wavePhase;
+        private bool _lastWasIdleZero;
 
         public event Action? ToggleDictationRequested;
         public event Action? ToggleBijoyRequested;
@@ -190,6 +191,19 @@ namespace UniversalVoiceTyping.App.FloatingWidget
 
         public void UpdateAudioLevel(float level)
         {
+            if (_currentState != DictationState.Listening)
+            {
+                if (_lastWasIdleZero)
+                {
+                    return;
+                }
+                _lastWasIdleZero = true;
+            }
+            else
+            {
+                _lastWasIdleZero = false;
+            }
+
             double safe = _currentState == DictationState.Listening
                 ? Math.Max(0.06, Math.Min(1.0, double.IsNaN(level) || double.IsInfinity(level) ? 0.0 : level))
                 : 0.0;

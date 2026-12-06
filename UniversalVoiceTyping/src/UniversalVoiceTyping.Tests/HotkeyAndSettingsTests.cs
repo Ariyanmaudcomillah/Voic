@@ -40,6 +40,10 @@ namespace UniversalVoiceTyping.Tests
                 Assert.IsTrue(freshDefaults.AutoLiveDictation);
                 Assert.AreEqual(6, freshDefaults.SilenceTimeoutSeconds);
                 Assert.AreEqual(BengaliOutputMode.Unicode, freshDefaults.BengaliOutputMode);
+                if (Environment.ProcessorCount > 1)
+                {
+                    Assert.IsTrue(freshDefaults.InferenceThreads < Environment.ProcessorCount);
+                }
 
                 var s = new AppSettings
                 {

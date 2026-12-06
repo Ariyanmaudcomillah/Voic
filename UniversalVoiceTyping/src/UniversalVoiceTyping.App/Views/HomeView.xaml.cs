@@ -16,5 +16,11 @@ namespace UniversalVoiceTyping.App.Views
             PracticePadBox.Focus();
             PracticePadBox.CaretIndex = PracticePadBox.Text?.Length ?? 0;
         }
+
+        private void PracticePadBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            PracticePadBox.CaretIndex = PracticePadBox.Text?.Length ?? 0;
+            PracticePadBox.ScrollToEnd();
+        }
     }
 }

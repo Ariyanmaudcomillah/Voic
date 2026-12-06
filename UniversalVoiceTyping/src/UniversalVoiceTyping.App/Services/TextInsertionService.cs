@@ -122,6 +122,21 @@ namespace UniversalVoiceTyping.App.Services
             return IsProcessElevated((uint)Process.GetCurrentProcess().Id);
         }
 
+        public static bool IsOwnProcessForegroundWindow()
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero) return false;
+                GetWindowThreadProcessId(fg, out uint pid);
+                return pid == (uint)Process.GetCurrentProcess().Id;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static bool IsForegroundWindowElevatedMismatch(out string diagnostic)
         {
             diagnostic = string.Empty;
@@ -331,7 +346,7 @@ namespace UniversalVoiceTyping.App.Services
                         return;
                     }
 
-                    Thread.Sleep(110);
+                    Thread.Sleep(260);
                     outcome.Success = true;
                 }
                 catch (Exception ex)

@@ -42,23 +42,47 @@ namespace UniversalVoiceTyping.App
         {
             base.OnStartup(e);
 
-            // Single-instance check: if already running, bring the existing window to the foreground
+            // Single-instance check: if a live instance exists, bring its window to the foreground.
+            // If the previous instance just closed/crashed without signaling, wait briefly to take ownership cleanly.
             _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out bool createdNew);
             if (!createdNew)
             {
+                bool signaledLiveInstance = false;
                 try
                 {
                     using (var existingEvent = EventWaitHandle.OpenExisting(ActivateEventName))
                     {
                         existingEvent.Set();
+                        signaledLiveInstance = true;
                     }
                 }
                 catch
                 {
-                    // Ignore if existing instance is currently shutting down
+                    signaledLiveInstance = false;
                 }
-                Shutdown();
-                return;
+
+                if (signaledLiveInstance)
+                {
+                    Shutdown();
+                    return;
+                }
+
+                // Previous process is shutting down or orphaned: wait up to 800ms for mutex ownership
+                bool acquired = false;
+                try
+                {
+                    acquired = _singleInstanceMutex.WaitOne(800);
+                }
+                catch (AbandonedMutexException)
+                {
+                    acquired = true;
+                }
+
+                if (!acquired)
+                {
+                    Shutdown();
+                    return;
+                }
             }
 
             _activateWindowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
@@ -129,8 +153,6 @@ namespace UniversalVoiceTyping.App
             }
 
             _engineService = new VoiceTypingEngineService();
-            _engineService.Initialize(out _);
-
             _audioService = new AudioCaptureService(_engineService);
             _textInsertionService = new TextInsertionService();
             _coordinator = new DictationCoordinator(_engineService, _audioService, _modelManager, _textInsertionService, _settingsService);
@@ -354,12 +376,10 @@ namespace UniversalVoiceTyping.App
             if (_isExiting) return;
             _isExiting = true;
 
-            _audioService?.StopMicrophoneTest();
-            _hotkeyService?.Dispose();
-            _trayService?.Dispose();
-            _floatingWidget?.Close();
-            _engineService?.Dispose();
+            try { _coordinator?.AbortImmediately(); } catch { }
+            try { _audioService?.StopMicrophoneTest(); } catch { }
 
+            // Release single-instance handles FIRST so relaunching never gets blocked
             try
             {
                 _activateWindowEvent?.Set();
@@ -374,14 +394,29 @@ namespace UniversalVoiceTyping.App
             try
             {
                 _singleInstanceMutex?.ReleaseMutex();
+            }
+            catch
+            {
+                // Ignore if not owned or already released
+            }
+            try
+            {
                 _singleInstanceMutex?.Dispose();
+                _singleInstanceMutex = null;
             }
             catch
             {
                 // Safe cleanup
             }
 
-            Shutdown();
+            try { _hotkeyService?.Dispose(); } catch { }
+            try { _trayService?.Dispose(); } catch { }
+            try { _floatingWidget?.Close(); } catch { }
+            try { _activeWelcomeWindow?.Close(); } catch { }
+            try { _engineService?.Dispose(); } catch { }
+
+            try { Shutdown(0); } catch { }
+            Environment.Exit(0);
         }
 
         private static void LogCrash(Exception ex)

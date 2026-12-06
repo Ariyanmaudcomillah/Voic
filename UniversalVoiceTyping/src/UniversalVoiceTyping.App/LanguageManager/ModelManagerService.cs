@@ -84,7 +84,10 @@ namespace UniversalVoiceTyping.App.LanguageManager
             return Path.Combine(storageDirectory, model.FileName + ".partial");
         }
 
-        public ModelVerificationResult InspectInstalledModel(string storageDirectory, ModelManifestEntry model)
+        public ModelVerificationResult InspectInstalledModel(
+            string storageDirectory,
+            ModelManifestEntry model,
+            bool verifyFullChecksum = true)
         {
             string finalPath = GetModelFilePath(storageDirectory, model);
             string partialPath = GetPartialFilePath(storageDirectory, model);
@@ -132,6 +135,17 @@ namespace UniversalVoiceTyping.App.LanguageManager
                     Status = ModelInstallStatus.CorruptedOrChecksumMismatch,
                     ActualSizeBytes = info.Length,
                     Message = "File header does not match a valid GGML Whisper binary."
+                };
+            }
+
+            if (!verifyFullChecksum)
+            {
+                return new ModelVerificationResult
+                {
+                    IsValid = true,
+                    Status = ModelInstallStatus.ReadyOffline,
+                    ActualSizeBytes = info.Length,
+                    Message = "Installed (Offline Ready)"
                 };
             }
 

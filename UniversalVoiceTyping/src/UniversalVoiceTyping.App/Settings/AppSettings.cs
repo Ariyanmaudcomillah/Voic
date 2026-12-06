@@ -63,7 +63,7 @@ namespace UniversalVoiceTyping.App.Settings
         public int UnicodeKeystrokeDelayMs { get; set; } = 1;
 
         [DataMember]
-        public int InferenceThreads { get; set; } = Math.Max(1, Math.Min(4, Environment.ProcessorCount));
+        public int InferenceThreads { get; set; } = Math.Max(1, Math.Min(3, Environment.ProcessorCount > 1 ? Environment.ProcessorCount - 1 : 1));
 
         [DataMember]
         public bool UseBeamSearch { get; set; }
