@@ -51,10 +51,10 @@
       "isSharedMultilingual": true,
       "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
       "languageQualityNotes": {
-        "bn": "Basic — usable on low-end PCs, higher error rate for Bengali.",
+        "bn": "Basic — usable mainly on low-RAM PCs for testing; Bengali letters are often inaccurate on Tiny.",
         "ar": "Fair — works for clear Modern Standard Arabic.",
         "en": "Good — fast and accurate for everyday English.",
-        "ur": "Basic — usable for simple phrases; Small or Turbo recommended."
+        "ur": "Basic — usable for simple phrases; Medium Q5 or Small recommended."
       }
     },
     {
@@ -74,15 +74,15 @@
       "isSharedMultilingual": true,
       "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
       "languageQualityNotes": {
-        "bn": "Moderate — improved Bengali recognition over Tiny.",
+        "bn": "Moderate — light weight, better for short clear Bangla phrases than Tiny.",
         "ar": "Good — reliable Arabic dictation.",
         "en": "Very Good — fast and accurate English dictation.",
-        "ur": "Moderate — decent Urdu dictation; Small is stronger."
+        "ur": "Moderate — decent Urdu dictation; Medium Q5 or Small is stronger."
       }
     },
     {
       "id": "whisper-small",
-      "tier": "Small (Recommended)",
+      "tier": "Small (Fast Balanced)",
       "fileName": "ggml-small.bin",
       "version": "whisper-v1-ggml",
       "license": "MIT",
@@ -93,19 +93,42 @@
       "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
       "sha1": "55356645c2b361a969dfd0ef2c5a50d530afd8d5",
       "minimumRamMb": 1536,
-      "isRecommended": true,
+      "isRecommended": false,
       "isSharedMultilingual": true,
       "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
       "languageQualityNotes": {
-        "bn": "Good — recommended CPU balance for Bengali.",
+        "bn": "Good — fast CPU balance for Bengali; use Medium Q5 for highest Bengali accuracy.",
         "ar": "Very Good — strong accuracy for Arabic.",
         "en": "Excellent — high-accuracy English dictation.",
         "ur": "Good — solid accuracy for Urdu on CPU."
       }
     },
     {
+      "id": "whisper-medium-q5",
+      "tier": "Medium Q5 (Best for Bangla • Recommended)",
+      "fileName": "ggml-medium-q5_0.bin",
+      "version": "whisper-v1-ggml",
+      "license": "MIT",
+      "licenseUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/main/LICENSE",
+      "sourceName": "Hugging Face — ggerganov/whisper.cpp",
+      "downloadUrl": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin",
+      "expectedSizeBytes": 539212467,
+      "sha256": "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f",
+      "sha1": "",
+      "minimumRamMb": 2048,
+      "isRecommended": true,
+      "isSharedMultilingual": true,
+      "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
+      "languageQualityNotes": {
+        "bn": "Very Good — strongly recommended for accurate Bengali letters and conjuncts on CPU.",
+        "ar": "Excellent — high accuracy for Arabic dictation.",
+        "en": "Excellent — near studio-grade English accuracy.",
+        "ur": "Very Good — strong Urdu accuracy on standard 4+ GB RAM PCs."
+      }
+    },
+    {
       "id": "whisper-large-v3-turbo-q5",
-      "tier": "Large v3 Turbo Q5 (High Accuracy)",
+      "tier": "Large v3 Turbo Q5 (Pro Multi-Core)",
       "fileName": "ggml-large-v3-turbo-q5_0.bin",
       "version": "whisper-large-v3-turbo-q5_0",
       "license": "MIT",
@@ -120,7 +143,7 @@
       "isSharedMultilingual": true,
       "supportedLanguageCodes": ["bn", "ar", "en", "ur"],
       "languageQualityNotes": {
-        "bn": "Best — markedly higher Bengali accuracy (requires faster multi-core CPU).",
+        "bn": "Best — highest multilingual Bengali quality (requires whisper.cpp v1.7+ / faster multi-core CPU).",
         "ar": "Best — high accuracy across Arabic speech.",
         "en": "Best — near state-of-the-art English accuracy.",
         "ur": "Best — strongest Urdu recognition among offline CPU-feasible sizes."

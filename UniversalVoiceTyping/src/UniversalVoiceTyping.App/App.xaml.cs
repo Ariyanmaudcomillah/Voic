@@ -231,7 +231,8 @@ namespace UniversalVoiceTyping.App
             }
             else if (!startMinimized)
             {
-                ShowMainWindow("Home");
+                bool hasAnyModel = _mainViewModel.Models.Any(m => m.IsInstalled);
+                ShowMainWindow(hasAnyModel ? "Home" : "Guide");
             }
         }
 
@@ -345,7 +346,20 @@ namespace UniversalVoiceTyping.App
                     _settingsService.Save(_mainViewModel.CurrentSettings);
                 }
                 welcome.Close();
-                ShowMainWindow("Home");
+                bool hasAnyModel = _mainViewModel != null && _mainViewModel.Models.Any(m => m.IsInstalled);
+                ShowMainWindow(hasAnyModel ? "Home" : "Guide");
+            };
+
+            welcome.OpenLanguageManagerRequested += () =>
+            {
+                continued = true;
+                if (isFirstLaunch && _mainViewModel != null && _settingsService != null)
+                {
+                    _mainViewModel.CurrentSettings.HasCompletedFirstLaunch = true;
+                    _settingsService.Save(_mainViewModel.CurrentSettings);
+                }
+                welcome.Close();
+                ShowMainWindow("LanguageManager");
             };
 
             welcome.Closed += (_, _) =>

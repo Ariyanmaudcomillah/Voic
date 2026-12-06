@@ -7,6 +7,7 @@ namespace UniversalVoiceTyping.App.Views
     public partial class WelcomeWindow : Window
     {
         public event Action? ContinueRequested;
+        public event Action? OpenLanguageManagerRequested;
 
         public WelcomeWindow()
         {
@@ -22,6 +23,11 @@ namespace UniversalVoiceTyping.App.Views
         private void ContinueBtn_Click(object sender, RoutedEventArgs e)
         {
             ContinueRequested?.Invoke();
+        }
+
+        private void LanguageManagerBtn_Click(object sender, RoutedEventArgs e)
+        {
+            OpenLanguageManagerRequested?.Invoke();
         }
     }
 }

@@ -1,0 +1,139 @@
+<UserControl x:Class="UniversalVoiceTyping.App.Views.GuideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <!-- Page Header -->
+            <DockPanel Margin="0,0,0,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="মডেল ডাউনলোড (Language Manager)"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="12,7"
+                            FontSize="12"
+                            Margin="0,0,8,0"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="LanguageManager"/>
+                    <Button Content="ভয়েস টাইপ শুরু করুন (Home)"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="12,7"
+                            FontSize="12"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="Home"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="ব্যবহার নির্দেশিকা ও মডেল গাইড (User Guide)"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#0F2547"/>
+                    <TextBlock Text="অফলাইনে বাংলা, আরবি, ইংরেজি ও উর্দু ভয়েস টাইপিং ব্যবহার করার সম্পূর্ণ সহজ নিয়ম।"
+                               FontSize="12.5"
+                               Foreground="#4E688D"
+                               Margin="0,4,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Step-by-Step Usage Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="16" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="১. কীভাবে ব্যবহার করবেন (ধাপে ধাপে নিয়ম)"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               Foreground="#0F2547"
+                               Margin="0,0,0,10"/>
+
+                    <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="ধাপ ১ — অফলাইন মডেল ডাউনলোড করুন (একবারই যথেষ্ট)" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
+                            <TextBlock Text="বাম দিকের মেনু থেকে Language Manager-এ যান এবং যেকোনো একটি মডেল ডাউনলোড করুন। একটি মডেল ডাউনলোড করলেই বাংলা, আরবি, ইংরেজি ও উর্দু—চারটি ভাষাই একসাথে অফলাইনে কাজ করবে। ডাউনলোড শেষ হলে আর ইন্টারনেট লাগবে না।"
+                                       FontSize="12" Foreground="#264066" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="18"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="ধাপ ২ — ভাষা এবং বাংলা Unicode / Bijoy বেছে নিন" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
+                            <TextBlock Text="Home পেজ বা সিস্টেম ট্রে আইকন থেকে আপনার ভাষা সিলেক্ট করুন। বাংলা সিলেক্ট করলে উপরে 'Unicode' এবং 'Bijoy (SutonnyMJ)' দুটি বাটন পাবেন—MS Word বা ফটোশপে বিজয় ফন্টে লিখতে চাইলে 'Bijoy' বাছুন, আর ব্রাউজার/ফেসবুকের জন্য 'Unicode' রাখুন।"
+                                       FontSize="12" Foreground="#264066" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="18"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="ধাপ ৩ — একবার মাইক্রোফোন চাপুন, কথা বলুন (৩ সেকেন্ডে অটো-স্টপ)" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
+                            <TextBlock Text="মাইক্রোফোন আইকনে একবার ক্লিক করুন (অথবা কীবোর্ডে Ctrl + Shift + V চাপুন)। আইকনটি সবুজ হয়ে তরঙ্গ দেখাবে। কথা শুরু করলেই সাথে সাথে লাইভ লেখা উঠবে। কথা শুরু না করলে বা কথা শেষে ৩ সেকেন্ড চুপ থাকলে মাইক্রোফোন নিজে থেকেই বন্ধ হয়ে যাবে। অন্য অ্যাপ (Word/Notepad/Browser) খোলা থাকলে সরাসরি সেখানে লেখা উঠবে, অথবা অ্যাপের নিচের Quick Live Pad-এ উঠবে।"
+                                       FontSize="12" Foreground="#264066" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="18"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Model Guide Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="16" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="২. কোন মডেল কী কাজে লাগে? (Model Selection Guide)"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               Foreground="#0F2547"
+                               Margin="0,0,0,10"/>
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="#ECFDF5" BorderBrush="#86EFAC" BorderThickness="1.2" CornerRadius="10" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="★ Medium Q5 (~514 MB) — বাংলার জন্য সেরা" FontSize="13" FontWeight="Bold" Foreground="#065F46"/>
+                                <TextBlock Text="কম্পিউটারে ৪+ GB RAM থাকলে এটিই ডাউনলোড করুন। বাংলা বর্ণ, যুক্তবর্ণ, আরবি ও উর্দু সবচেয়ে নির্ভুলভাবে লিখতে এটি সুপারিশকৃত।"
+                                           FontSize="11.8" Foreground="#14532D" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="Small (~465 MB) — সাধারণ ও দ্রুত ভারসাম্য" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
+                                <TextBlock Text="মাঝারি মানের পিসিতে দ্রুত গতিতে ৪ ভাষায় ভয়েস টাইপিংয়ের জন্য ভালো। তবে বাংলায় আরও নিখুঁত ফলাফলের জন্য Medium Q5 ব্যবহার করুন।"
+                                           FontSize="11.8" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="Base (~141 MB) — হালকা কাজের জন্য" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
+                                <TextBlock Text="কম র‍্যামের পুরোনো পিসিতে দ্রুত কাজ করে। ইংরেজি ও আরবির জন্য ভালো, তবে বাংলা বাক্যে মাঝে মাঝে ভুল হতে পারে।"
+                                           FontSize="11.8" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="Tiny (~74 MB) — শুধু টেস্ট ও ইংরেজির জন্য" FontSize="13" FontWeight="Bold" Foreground="#92400E"/>
+                                <TextBlock Text="খুব কম র‍্যামের পিসিতে দ্রুত চালিয়ে দেখার জন্য। এই ছোট মডেলে বাংলা অক্ষর সঠিকভাবে চেনার ক্ষমতা খুবই কম—বাংলার জন্য এটি ব্যবহার করবেন না।"
+                                           FontSize="11.8" Foreground="#78350F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Honest explanation: Google Voice vs Offline Whisper -->
+                    <Border Background="#EDF4FF" BorderBrush="#C8DDFB" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="গুগল কিবোর্ড (Gboard) বনাম অফলাইন ডেস্কটপ অ্যাপ — পার্থক্য কী?" FontSize="12.5" FontWeight="Bold" Foreground="#0F3D8A"/>
+                            <TextBlock Text="গুগল কিবোর্ড ইন্টারনেট সংযোগ ব্যবহার করে গুগলের বিশাল ক্লাউড সার্ভার (USM/Conformer) থেকে বাংলা চেনে, তাই ছোট ফোন থেকেই নিখুঁত বাংলা আসে। আমাদের অ্যাপ সম্পূর্ণ অফলাইনে আপনার নিজের পিসিতে চলে (কোনো ভয়েস বাইরে পাঠায় না)। তাই অফলাইনে পরিষ্কার বাংলা পেতে Tiny/Base বাদ দিয়ে অবশ্যই Medium Q5 মডেল ডাউনলোড করুন এবং মাইক্রোফোনের কাছে স্পষ্ট করে বলুন।"
+                                       FontSize="11.8" Foreground="#1E3A5F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

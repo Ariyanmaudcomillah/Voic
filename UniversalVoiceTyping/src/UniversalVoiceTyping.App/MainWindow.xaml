@@ -150,6 +150,16 @@
 
                         <RadioButton Style="{StaticResource NavButtonStyle}"
                                      GroupName="MainNav"
+                                     IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=Guide}"
+                                     Command="{Binding NavigateCommand}" CommandParameter="Guide">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📖" Margin="0,0,10,0"/>
+                                <TextBlock Text="ব্যবহার নির্দেশিকা"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton Style="{StaticResource NavButtonStyle}"
+                                     GroupName="MainNav"
                                      IsChecked="{Binding ActivePage, Mode=OneWay, Converter={StaticResource StrEqToBool}, ConverterParameter=LanguageManager}"
                                      Command="{Binding NavigateCommand}" CommandParameter="LanguageManager">
                             <StackPanel Orientation="Horizontal">
@@ -208,6 +218,7 @@
             <!-- Active Page Views -->
             <Grid Grid.Column="1" Margin="18,16,18,16">
                 <views:HomeView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Home}"/>
+                <views:GuideView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Guide}"/>
                 <views:LanguageManagerView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=LanguageManager}"/>
                 <views:SettingsView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Settings}"/>
                 <views:HotkeysView Visibility="{Binding ActivePage, Converter={StaticResource StrEqToVis}, ConverterParameter=Hotkeys}"/>
