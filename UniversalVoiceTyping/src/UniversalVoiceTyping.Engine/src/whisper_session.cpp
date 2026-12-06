@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace uvt {
@@ -141,6 +143,27 @@ bool is_hallucinated_repetition(const std::vector<uint32_t>& cps) {
     }
 
     return false;
+}
+
+template <typename T, typename = void>
+struct has_suppress_non_speech_tokens : std::false_type {};
+
+template <typename T>
+struct has_suppress_non_speech_tokens<T, std::void_t<decltype(std::declval<T&>().suppress_non_speech_tokens)>> : std::true_type {};
+
+template <typename T, typename = void>
+struct has_suppress_nst : std::false_type {};
+
+template <typename T>
+struct has_suppress_nst<T, std::void_t<decltype(std::declval<T&>().suppress_nst)>> : std::true_type {};
+
+template <typename Params>
+void apply_non_speech_suppression(Params& p) {
+    if constexpr (has_suppress_non_speech_tokens<Params>::value) {
+        p.suppress_non_speech_tokens = true;
+    } else if constexpr (has_suppress_nst<Params>::value) {
+        p.suppress_nst = true;
+    }
 }
 
 } // namespace
@@ -327,7 +350,7 @@ bool WhisperSession::transcribe(
     wparams.print_realtime = false;
     wparams.print_timestamps = false;
     wparams.suppress_blank = true;
-    wparams.suppress_nst = true;
+    apply_non_speech_suppression(wparams);
     wparams.no_speech_thold = 0.60f;
     wparams.entropy_thold = 2.40f;
     wparams.logprob_thold = -1.00f;
