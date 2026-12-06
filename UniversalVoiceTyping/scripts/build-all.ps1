@@ -67,20 +67,24 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed" }
 dotnet build $AppProj -c $Configuration -p:Platform=$Arch -o $OutAppDir --no-restore
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 
-# Copy both native DLLs (SSE2 fallback + AVX2 accelerated) alongside UniversalVoiceTyping.exe
+# Copy both native DLLs (SSE2 fallback + AVX2 accelerated) and any dependent native DLLs alongside UniversalVoiceTyping.exe
 foreach ($Simd in @("sse2", "avx2")) {
     $DllName = "UniversalVoiceTyping.Engine.$Simd.dll"
-    $MultiConfigDll = Join-Path $RepoRoot "build\engine-$Arch-$Simd\$Configuration\$DllName"
-    $SingleConfigDll = Join-Path $RepoRoot "build\engine-$Arch-$Simd\$DllName"
+    $MultiConfigDir = Join-Path $RepoRoot "build\engine-$Arch-$Simd\$Configuration"
+    $SingleConfigDir = Join-Path $RepoRoot "build\engine-$Arch-$Simd"
+    $MultiConfigDll = Join-Path $MultiConfigDir $DllName
+    $SingleConfigDll = Join-Path $SingleConfigDir $DllName
 
     if (Test-Path $MultiConfigDll) {
-        $DllPath = $MultiConfigDll
+        $SrcDir = $MultiConfigDir
     } elseif (Test-Path $SingleConfigDll) {
-        $DllPath = $SingleConfigDll
+        $SrcDir = $SingleConfigDir
     } else {
         throw "Expected native DLL missing: checked $MultiConfigDll and $SingleConfigDll"
     }
-    Copy-Item $DllPath $OutAppDir -Force
+    Get-ChildItem -Path $SrcDir -Filter "*.dll" -File | ForEach-Object {
+        Copy-Item $_.FullName $OutAppDir -Force
+    }
 }
 
 if (-not $SkipTests) {

@@ -289,7 +289,11 @@ namespace UniversalVoiceTyping.App
             _floatingWidget.ToggleDictationRequested += () =>
             {
                 if (_mainViewModel == null || _coordinator == null) return;
-                if (_mainViewModel.DictationState == Models.DictationState.ModelNotReady)
+                if (_mainViewModel.DictationState == Models.DictationState.ModelNotReady &&
+                    (_modelManager == null || _modelManager.ResolveBestInstalledModel(
+                        _mainViewModel.CurrentSettings.SelectedModelId,
+                        _mainViewModel.CurrentSettings.SelectedLanguageCode,
+                        _mainViewModel.CurrentSettings.ModelStorageDirectory) == null))
                 {
                     ShowMainWindow("LanguageManager");
                     return;

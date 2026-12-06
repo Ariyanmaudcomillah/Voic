@@ -95,17 +95,32 @@
                     Cursor="Hand"
                     BorderThickness="0"
                     Background="Transparent"
-                    ToolTip="Tap once to start live voice typing (auto-stops on silence)">
+                    ToolTip="Tap once to start live voice typing (turns green &amp; waves while listening)">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <ContentPresenter/>
+                        <Grid x:Name="WidgetHoverGrid" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="WidgetHoverScale" ScaleX="1.0" ScaleY="1.0"/>
+                            </Grid.RenderTransform>
+                            <ContentPresenter/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="WidgetHoverScale" Property="ScaleX" Value="1.06"/>
+                                <Setter TargetName="WidgetHoverScale" Property="ScaleY" Value="1.06"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="WidgetHoverScale" Property="ScaleX" Value="0.94"/>
+                                <Setter TargetName="WidgetHoverScale" Property="ScaleY" Value="0.94"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Button.Template>
                 <Grid Background="Transparent" Width="104" Height="104">
                     <Ellipse x:Name="WaveOuterRing"
-                             Width="74" Height="74"
-                             Fill="#1A117DF6"
-                             Opacity="0.45"
+                             Width="76" Height="76"
+                             Fill="#1E117DF6"
+                             Opacity="0.55"
                              RenderTransformOrigin="0.5,0.5">
                         <Ellipse.RenderTransform>
                             <ScaleTransform x:Name="WaveOuterScale" ScaleX="1.0" ScaleY="1.0"/>
@@ -113,14 +128,17 @@
                     </Ellipse>
                     <Ellipse x:Name="WaveInnerRing"
                              Width="68" Height="68"
-                             Fill="#28117DF6"
-                             Opacity="0.65"
+                             Fill="#30117DF6"
+                             Opacity="0.72"
                              RenderTransformOrigin="0.5,0.5">
                         <Ellipse.RenderTransform>
                             <ScaleTransform x:Name="WaveInnerScale" ScaleX="1.0" ScaleY="1.0"/>
                         </Ellipse.RenderTransform>
                     </Ellipse>
-                    <Ellipse x:Name="MicCircle" Width="64" Height="64">
+                    <Ellipse x:Name="MicCircle" Width="64" Height="64" Stroke="#B9D9FF" StrokeThickness="1.8" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform>
+                            <ScaleTransform x:Name="MicCircleScale" ScaleX="1.0" ScaleY="1.0"/>
+                        </Ellipse.RenderTransform>
                         <Ellipse.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop x:Name="MicGradTop" Color="#208FFF" Offset="0"/>

@@ -20,8 +20,8 @@ namespace UniversalVoiceTyping.App.Services
     /// </summary>
     public sealed class SpeechActivityTracker
     {
-        public const float DefaultNoiseFloor = 0.035f;
-        public const float MinThreshold = 0.055f;
+        public const float DefaultNoiseFloor = 0.025f;
+        public const float MinThreshold = 0.035f;
 
         private readonly object _lock = new object();
         private float _noiseFloor = DefaultNoiseFloor;
@@ -36,7 +36,7 @@ namespace UniversalVoiceTyping.App.Services
         {
             lock (_lock)
             {
-                _noiseFloor = Clamp(initialNoiseFloor, 0.012f, 0.14f);
+                _noiseFloor = Clamp(initialNoiseFloor, 0.010f, 0.16f);
                 _consecutiveActiveFrames = 0;
                 _sessionStartTicks = nowTicks;
                 _chunkStartTicks = nowTicks;
@@ -73,7 +73,7 @@ namespace UniversalVoiceTyping.App.Services
             lock (_lock)
             {
                 float threshold = ComputeThreshold(_noiseFloor);
-                float strongPeakThreshold = Math.Max(0.14f, _noiseFloor * 3.0f);
+                float strongPeakThreshold = Math.Max(0.11f, _noiseFloor * 2.8f);
 
                 if (scaledLevel >= threshold)
                 {
@@ -92,14 +92,28 @@ namespace UniversalVoiceTyping.App.Services
 
                 _consecutiveActiveFrames = 0;
 
-                // Slowly adapt ambient noise floor when audio is clearly below speech threshold
-                if (scaledLevel >= 0f && scaledLevel < threshold * 0.85f)
+                // Adapt ambient noise floor across all sub-threshold audio so steady hum raises threshold cleanly
+                if (scaledLevel >= 0f)
                 {
-                    float bounded = Math.Min(0.14f, scaledLevel);
-                    _noiseFloor = Clamp((_noiseFloor * 0.90f) + (bounded * 0.10f), 0.012f, 0.14f);
+                    float bounded = Math.Min(0.16f, scaledLevel);
+                    _noiseFloor = Clamp((_noiseFloor * 0.88f) + (bounded * 0.12f), 0.010f, 0.16f);
                 }
 
                 return false;
+            }
+        }
+
+        public int GetRemainingSilenceWholeSeconds(long nowTicks, int silenceTimeoutSeconds)
+        {
+            lock (_lock)
+            {
+                int timeoutSec = Math.Max(2, Math.Min(10, silenceTimeoutSeconds));
+                double silenceStopMs = timeoutSec * 1000.0;
+                double elapsedMs = _hasSpeechInSession
+                    ? TimeSpan.FromTicks(Math.Max(0, nowTicks - _lastSpeechTicks)).TotalMilliseconds
+                    : TimeSpan.FromTicks(Math.Max(0, nowTicks - _sessionStartTicks)).TotalMilliseconds;
+                double remainingMs = Math.Max(0.0, silenceStopMs - elapsedMs);
+                return (int)Math.Ceiling(remainingMs / 1000.0);
             }
         }
 

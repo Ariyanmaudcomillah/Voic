@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using UniversalVoiceTyping.App.LanguageManager;
 using UniversalVoiceTyping.App.Models;
 using UniversalVoiceTyping.App.Resources;
@@ -106,6 +107,9 @@ namespace UniversalVoiceTyping.App.ViewModels
         private string _practicePadText = string.Empty;
         private int _lastLevelTick;
         private float _lastEmittedLevel;
+        private float _smoothedVisualLevel;
+        private double _wavePhase;
+        private readonly DispatcherTimer? _wavePulseTimer;
         private CancellationTokenSource? _downloadCts;
 
         public event Action? ReplayWelcomeRequested;
@@ -178,6 +182,15 @@ namespace UniversalVoiceTyping.App.ViewModels
 
             PopulateStaticData();
 
+            if (Application.Current?.Dispatcher != null)
+            {
+                _wavePulseTimer = new DispatcherTimer(DispatcherPriority.Render, Application.Current.Dispatcher)
+                {
+                    Interval = TimeSpan.FromMilliseconds(55)
+                };
+                _wavePulseTimer.Tick += (_, _) => OnWavePulseTick();
+            }
+
             _coordinator.StateChanged += (state, msg) =>
             {
                 var disp = Application.Current?.Dispatcher;
@@ -189,8 +202,10 @@ namespace UniversalVoiceTyping.App.ViewModels
                         StatusMessage = msg;
                         if (state != DictationState.Listening)
                         {
+                            _smoothedVisualLevel = 0f;
                             InputLevel = 0f;
                         }
+                        UpdateWaveTimerState();
                         TrayStateRefreshRequested?.Invoke();
                     }));
                 }
@@ -224,20 +239,25 @@ namespace UniversalVoiceTyping.App.ViewModels
             {
                 int tick = Environment.TickCount;
                 bool isResetZero = lvl <= 0.001f && _lastEmittedLevel > 0.001f;
-                if (!isResetZero && (unchecked(tick - _lastLevelTick) < 85 || Math.Abs(lvl - _lastEmittedLevel) < 0.025f))
+                if (!isResetZero && unchecked(tick - _lastLevelTick) < 45)
                 {
                     return;
                 }
                 _lastLevelTick = tick;
                 _lastEmittedLevel = lvl;
 
+                float visualLevel = BoostVisualLevel(lvl);
+
                 var disp = Application.Current?.Dispatcher;
                 if (disp != null && !disp.HasShutdownStarted)
                 {
-                    disp.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
+                    disp.BeginInvoke(DispatcherPriority.Background, new Action(() =>
                     {
-                        InputLevel = lvl;
-                        LiveAudioLevelForwarded?.Invoke(lvl);
+                        _smoothedVisualLevel = (visualLevel > _smoothedVisualLevel)
+                            ? visualLevel
+                            : (_smoothedVisualLevel * 0.65f + visualLevel * 0.35f);
+                        InputLevel = _smoothedVisualLevel;
+                        LiveAudioLevelForwarded?.Invoke(_smoothedVisualLevel);
                     }));
                 }
             };
@@ -341,20 +361,26 @@ namespace UniversalVoiceTyping.App.ViewModels
                 if (SetProperty(ref _dictationState, value))
                 {
                     OnPropertyChanged(nameof(IsListening));
+                    OnPropertyChanged(nameof(IsProcessing));
+                    OnPropertyChanged(nameof(HasMicError));
                     OnPropertyChanged(nameof(IsModelReadyOffline));
                     OnPropertyChanged(nameof(DictationButtonTitle));
+                    NotifyWaveVisualsChanged();
                 }
             }
         }
 
         public bool IsListening => _dictationState == DictationState.Listening;
+        public bool IsProcessing => _dictationState == DictationState.Processing;
+        public bool HasMicError => _dictationState == DictationState.Error;
         public bool IsModelReadyOffline => _dictationState != DictationState.ModelNotReady;
 
         public string DictationButtonTitle => _dictationState switch
         {
             DictationState.Listening => _settings.AutoLiveDictation ? "Listening Live... Speak Now" : "Listening... Click to Stop",
-            DictationState.Processing => "Finishing Recognition...",
+            DictationState.Processing => "Preparing / Recognizing...",
             DictationState.ModelNotReady => "Download Speech Model First",
+            DictationState.Error => "Microphone Issue — Click to Retry",
             _ => _settings.AutoLiveDictation ? "Tap Once for Live Voice Typing" : "Click to Start Voice Typing"
         };
 
@@ -383,30 +409,110 @@ namespace UniversalVoiceTyping.App.ViewModels
             {
                 if (SetProperty(ref _inputLevel, value))
                 {
-                    OnPropertyChanged(nameof(MicWaveInnerScale));
-                    OnPropertyChanged(nameof(MicWaveOuterScale));
-                    OnPropertyChanged(nameof(WaveBar1Scale));
-                    OnPropertyChanged(nameof(WaveBar2Scale));
-                    OnPropertyChanged(nameof(WaveBar3Scale));
-                    OnPropertyChanged(nameof(WaveBar4Scale));
-                    OnPropertyChanged(nameof(WaveBar5Scale));
+                    NotifyWaveVisualsChanged();
                 }
             }
         }
 
-        public double MicWaveInnerScale => _dictationState == DictationState.Listening ? 1.0 + Math.Min(0.26, _inputLevel * 0.34) : 1.0;
-        public double MicWaveOuterScale => _dictationState == DictationState.Listening ? 1.0 + Math.Min(0.45, _inputLevel * 0.58) : 1.0;
-        public double WaveBar1Scale => ComputeWaveBarScale(0.55);
-        public double WaveBar2Scale => ComputeWaveBarScale(0.88);
-        public double WaveBar3Scale => ComputeWaveBarScale(1.00);
-        public double WaveBar4Scale => ComputeWaveBarScale(0.82);
-        public double WaveBar5Scale => ComputeWaveBarScale(0.58);
-
-        private double ComputeWaveBarScale(double weight)
+        public double MicCorePulseScale
         {
-            if (_dictationState != DictationState.Listening) return 0.22;
-            double level = Math.Max(0.12, Math.Min(1.0, _inputLevel));
-            return Math.Min(1.0, 0.22 + (level * 0.78 * weight));
+            get
+            {
+                if (_dictationState != DictationState.Listening) return 1.0;
+                double idlePulse = 0.025 * (0.5 + 0.5 * Math.Sin(_wavePhase));
+                return 1.01 + idlePulse + Math.Min(0.075, _inputLevel * 0.085);
+            }
+        }
+
+        public double MicWaveInnerScale
+        {
+            get
+            {
+                if (_dictationState != DictationState.Listening) return 1.0;
+                double idleRipple = 0.05 * (0.5 + 0.5 * Math.Sin(_wavePhase));
+                return 1.05 + idleRipple + Math.Min(0.28, _inputLevel * 0.34);
+            }
+        }
+
+        public double MicWaveOuterScale
+        {
+            get
+            {
+                if (_dictationState != DictationState.Listening) return 1.0;
+                double idleRipple = 0.08 * (0.5 + 0.5 * Math.Sin(_wavePhase * 0.85 + 0.9));
+                return 1.10 + idleRipple + Math.Min(0.46, _inputLevel * 0.56);
+            }
+        }
+
+        public double WaveBar1Scale => ComputeWaveBarScale(0.58, 0.0);
+        public double WaveBar2Scale => ComputeWaveBarScale(0.86, 1.1);
+        public double WaveBar3Scale => ComputeWaveBarScale(1.00, 2.2);
+        public double WaveBar4Scale => ComputeWaveBarScale(0.84, 3.3);
+        public double WaveBar5Scale => ComputeWaveBarScale(0.60, 4.4);
+
+        private double ComputeWaveBarScale(double weight, double phaseOffset)
+        {
+            if (_dictationState != DictationState.Listening) return 0.24;
+            double oscillator = 0.5 + 0.5 * Math.Sin(_wavePhase * 1.45 + phaseOffset);
+            double voiceAmp = Math.Max(0.18, Math.Min(1.0, _inputLevel * 0.95 + oscillator * 0.28));
+            return Math.Min(1.05, 0.24 + (voiceAmp * 0.78 * weight));
+        }
+
+        private void NotifyWaveVisualsChanged()
+        {
+            OnPropertyChanged(nameof(MicCorePulseScale));
+            OnPropertyChanged(nameof(MicWaveInnerScale));
+            OnPropertyChanged(nameof(MicWaveOuterScale));
+            OnPropertyChanged(nameof(WaveBar1Scale));
+            OnPropertyChanged(nameof(WaveBar2Scale));
+            OnPropertyChanged(nameof(WaveBar3Scale));
+            OnPropertyChanged(nameof(WaveBar4Scale));
+            OnPropertyChanged(nameof(WaveBar5Scale));
+        }
+
+        private void UpdateWaveTimerState()
+        {
+            if (_wavePulseTimer == null) return;
+            bool shouldRun = _dictationState == DictationState.Listening || _isMicTesting;
+            if (shouldRun && !_wavePulseTimer.IsEnabled)
+            {
+                _wavePulseTimer.Start();
+            }
+            else if (!shouldRun && _wavePulseTimer.IsEnabled)
+            {
+                _wavePulseTimer.Stop();
+            }
+        }
+
+        private void OnWavePulseTick()
+        {
+            if (_dictationState != DictationState.Listening && !_isMicTesting)
+            {
+                _wavePulseTimer?.Stop();
+                return;
+            }
+
+            _wavePhase += 0.42;
+            if (_wavePhase > Math.PI * 200)
+            {
+                _wavePhase = 0;
+            }
+
+            // Gentle decay if no fresh audio callback just bumped _smoothedVisualLevel
+            _smoothedVisualLevel *= 0.88f;
+            _inputLevel = _smoothedVisualLevel;
+            OnPropertyChanged(nameof(InputLevel));
+            NotifyWaveVisualsChanged();
+        }
+
+        private static float BoostVisualLevel(float raw)
+        {
+            if (float.IsNaN(raw) || float.IsInfinity(raw) || raw <= 0.002f)
+            {
+                return 0f;
+            }
+            double boosted = Math.Pow(Math.Max(0.0, Math.Min(1.0, raw)), 0.58) * 1.35;
+            return (float)Math.Min(1.0, boosted);
         }
 
         public bool IsMicTesting
@@ -417,6 +523,7 @@ namespace UniversalVoiceTyping.App.ViewModels
                 if (SetProperty(ref _isMicTesting, value))
                 {
                     OnPropertyChanged(nameof(MicTestButtonText));
+                    UpdateWaveTimerState();
                 }
             }
         }
@@ -733,32 +840,7 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         private ModelManifestEntry? FindBestInstalledModelForLanguage(string languageCode, bool excludeWeakForBangla)
         {
-            string[] priorityOrder = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase)
-                ? new[] { "whisper-bengali-medium-q4", "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small" }
-                : new[] { "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small", "whisper-base", "whisper-tiny" };
-
-            foreach (string id in priorityOrder)
-            {
-                var candidate = _modelManager.GetModelById(id);
-                if (candidate == null) continue;
-                if (!candidate.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase)))
-                {
-                    continue;
-                }
-                if (excludeWeakForBangla && string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                    (candidate.Id == "whisper-tiny" || candidate.Id == "whisper-base"))
-                {
-                    continue;
-                }
-
-                var check = _modelManager.InspectInstalledModel(_settings.ModelStorageDirectory, candidate, verifyFullChecksum: false);
-                if (check.IsValid)
-                {
-                    return candidate;
-                }
-            }
-
-            return null;
+            return _modelManager.ResolveBestInstalledModel(null, languageCode, _settings.ModelStorageDirectory, excludeWeakForBangla);
         }
 
         public void ToggleBijoyOutputMode()
@@ -796,6 +878,18 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         private void RefreshModelListFast()
         {
+            var resolved = _modelManager.ResolveBestInstalledModel(
+                _settings.SelectedModelId,
+                _settings.SelectedLanguageCode,
+                _settings.ModelStorageDirectory,
+                excludeWeakForBangla: false);
+
+            if (resolved != null && !string.Equals(resolved.Id, _settings.SelectedModelId, StringComparison.OrdinalIgnoreCase))
+            {
+                _settings.SelectedModelId = resolved.Id;
+                _settingsService.Save(_settings);
+            }
+
             var activeModel = _modelManager.GetModelById(_settings.SelectedModelId);
             bool activeModelValid = false;
 

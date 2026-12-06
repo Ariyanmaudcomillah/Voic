@@ -140,5 +140,65 @@ namespace UniversalVoiceTyping.Tests
                 if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
             }
         }
+
+        [TestMethod]
+        public void ModelManager_ResolvesInstalledFallbackModel_WhenPreferredIsMissing()
+        {
+            string manifestPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "models", "model-manifest.json");
+            string tempModelDir = Path.Combine(Path.GetTempPath(), "uvt_models_fallback_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempModelDir);
+
+            try
+            {
+                var modelMgr = new ModelManagerService(manifestPath);
+                var smallModel = modelMgr.GetModelById("whisper-small")!;
+                string smallPath = modelMgr.GetModelFilePath(tempModelDir, smallModel);
+
+                // Create a sparse file matching ggml magic + ExpectedSizeBytes so InspectInstalledModel validates it
+                using (var fs = new FileStream(smallPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    fs.Write(new byte[] { 0x6c, 0x6d, 0x67, 0x67 }, 0, 4); // 'ggml' magic
+                    fs.SetLength(smallModel.ExpectedSizeBytes);
+                }
+
+                // Preferred is whisper-medium-q5 (missing), should auto-resolve to installed whisper-small
+                var resolved = modelMgr.ResolveBestInstalledModel("whisper-medium-q5", "bn", tempModelDir);
+                Assert.IsNotNull(resolved);
+                Assert.AreEqual("whisper-small", resolved!.Id);
+            }
+            finally
+            {
+                if (Directory.Exists(tempModelDir)) Directory.Delete(tempModelDir, true);
+            }
+        }
+
+        [TestMethod]
+        public void SpeechTracker_AdaptsToSteadyAmbientHum_AndDetectsSoftSpeech()
+        {
+            var tracker = new SpeechActivityTracker();
+            long t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
+            tracker.Reset(t0);
+
+            // Steady 0.045f ambient fan hum over 3.05s adapts floor upward and still stops in 3s
+            for (int ms = 100; ms <= 2900; ms += 60)
+            {
+                long t = t0 + TimeSpan.FromMilliseconds(ms).Ticks;
+                tracker.ProcessLevelSample(0.045f, t);
+            }
+            Assert.IsFalse(tracker.HasSpeechInSession);
+            Assert.AreEqual(1, tracker.GetRemainingSilenceWholeSeconds(t0 + TimeSpan.FromMilliseconds(2200).Ticks, 3));
+            Assert.IsTrue(tracker.EvaluateTick(t0 + TimeSpan.FromMilliseconds(3050).Ticks, 3, false, 240, 380, 1500).ShouldStopSilence);
+
+            // On a quiet mic (~0.008f), soft speech (~0.045f) within 3s is detected and keeps mic green
+            tracker.Reset(t0);
+            for (int ms = 60; ms <= 480; ms += 60)
+            {
+                tracker.ProcessLevelSample(0.008f, t0 + TimeSpan.FromMilliseconds(ms).Ticks);
+            }
+            Assert.IsFalse(tracker.ProcessLevelSample(0.045f, t0 + TimeSpan.FromMilliseconds(600).Ticks)); // 1st frame hysteresis
+            Assert.IsTrue(tracker.ProcessLevelSample(0.045f, t0 + TimeSpan.FromMilliseconds(660).Ticks));  // 2nd frame confirms speech
+            Assert.IsTrue(tracker.HasSpeechInSession);
+            Assert.AreEqual(3, tracker.GetRemainingSilenceWholeSeconds(t0 + TimeSpan.FromMilliseconds(700).Ticks, 3));
+        }
     }
 }

@@ -80,6 +80,27 @@ namespace UniversalVoiceTyping.App.Services
                 string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase));
         }
 
+        private ModelManifestEntry? ResolveModelForSettings(AppSettings settings)
+        {
+            var resolved = _modelManager.ResolveBestInstalledModel(
+                settings.SelectedModelId,
+                settings.SelectedLanguageCode,
+                settings.ModelStorageDirectory,
+                excludeWeakForBangla: false);
+
+            if (resolved != null)
+            {
+                if (!string.Equals(settings.SelectedModelId, resolved.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.SelectedModelId = resolved.Id;
+                    try { _settingsService.Save(settings); } catch { }
+                }
+                return resolved;
+            }
+
+            return _modelManager.GetModelById(settings.SelectedModelId);
+        }
+
         public bool RefreshModelReadiness(AppSettings settings)
         {
             if (_state == DictationState.Listening || _state == DictationState.Processing)
@@ -87,7 +108,7 @@ namespace UniversalVoiceTyping.App.Services
                 return _engine.IsModelLoaded;
             }
 
-            var model = _modelManager.GetModelById(settings.SelectedModelId);
+            var model = ResolveModelForSettings(settings);
             if (model == null)
             {
                 SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model.");
@@ -133,27 +154,23 @@ namespace UniversalVoiceTyping.App.Services
                 return _engine.IsModelLoaded;
             }
 
-            var model = _modelManager.GetModelById(settings.SelectedModelId);
-            if (model == null)
+            var resolvedInBg = await Task.Run(() =>
             {
-                DispatchUi(() => SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model."));
-                return false;
-            }
+                var model = ResolveModelForSettings(settings);
+                if (model == null)
+                {
+                    return (model: (ModelManifestEntry?)null, ok: false, isError: false, message: "No model selected. Open Language Manager to download a speech model.");
+                }
 
-            if (!SupportsLanguage(model, settings.SelectedLanguageCode))
-            {
-                DispatchUi(() => SetState(
-                    DictationState.ModelNotReady,
-                    $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager."));
-                return false;
-            }
+                if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+                {
+                    return (model: model, ok: false, isError: false, message: $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager.");
+                }
 
-            var check = await Task.Run(() =>
-            {
                 var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model, verifyFullChecksum: false);
                 if (!verification.IsValid)
                 {
-                    return (ok: false, isError: false, message: verification.Message);
+                    return (model: model, ok: false, isError: false, message: verification.Message);
                 }
 
                 string path = _modelManager.GetModelFilePath(settings.ModelStorageDirectory, model);
@@ -161,35 +178,35 @@ namespace UniversalVoiceTyping.App.Services
                 {
                     if (!_engine.LoadModel(path, out string err))
                     {
-                        return (ok: false, isError: true, message: err);
+                        return (model: model, ok: false, isError: true, message: err);
                     }
                 }
 
-                return (ok: true, isError: false, message: string.Empty);
+                return (model: model, ok: true, isError: false, message: string.Empty);
             }).ConfigureAwait(false);
 
             DispatchUi(() =>
             {
-                if (_state == DictationState.Listening || _state == DictationState.Processing)
+                if (_state == DictationState.Listening)
                 {
                     return;
                 }
-                if (!check.ok)
+                if (!resolvedInBg.ok)
                 {
-                    SetState(check.isError ? DictationState.Error : DictationState.ModelNotReady, check.message);
+                    SetState(resolvedInBg.isError ? DictationState.Error : DictationState.ModelNotReady, resolvedInBg.message);
                 }
-                else
+                else if (resolvedInBg.model != null)
                 {
                     string formatSuffix = GetFormatLabel(settings);
                     string qualityHint = (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                                          (model.Id == "whisper-tiny" || model.Id == "whisper-base"))
+                                          (resolvedInBg.model.Id == "whisper-tiny" || resolvedInBg.model.Id == "whisper-base"))
                         ? " (Warning: Tiny/Base gives poor Bangla letters — use Bangla Pro Q4 or Medium Q5)"
                         : string.Empty;
-                    SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready ({model.FileName}){qualityHint}");
+                    SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready ({resolvedInBg.model.FileName}){qualityHint}");
                 }
             });
 
-            return check.ok;
+            return resolvedInBg.ok;
         }
 
         public void ToggleDictation(AppSettings settings)
@@ -215,7 +232,7 @@ namespace UniversalVoiceTyping.App.Services
         {
             if (_isBusy || _state == DictationState.Listening) return;
 
-            var model = _modelManager.GetModelById(settings.SelectedModelId);
+            var model = ResolveModelForSettings(settings);
             if (model == null)
             {
                 SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model.");
@@ -236,7 +253,21 @@ namespace UniversalVoiceTyping.App.Services
             {
                 _isBusy = true;
                 SetState(DictationState.Processing, $"Loading {GetLanguageLabel(settings.SelectedLanguageCode)} offline model...");
-                bool loaded = await RefreshModelReadinessAsync(settings).ConfigureAwait(true);
+                bool loaded = await Task.Run(() =>
+                {
+                    var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model, verifyFullChecksum: false);
+                    if (!verification.IsValid)
+                    {
+                        DispatchUi(() => SetState(DictationState.ModelNotReady, verification.Message));
+                        return false;
+                    }
+                    if (!_engine.LoadModel(path, out string err))
+                    {
+                        DispatchUi(() => SetState(DictationState.Error, err));
+                        return false;
+                    }
+                    return true;
+                }).ConfigureAwait(true);
                 _isBusy = false;
                 if (!loaded)
                 {
@@ -274,6 +305,8 @@ namespace UniversalVoiceTyping.App.Services
         private async Task RunLiveMonitorLoopAsync(AppSettings settings, CancellationToken ct)
         {
             int timeoutSec = Math.Max(2, Math.Min(10, settings.SilenceTimeoutSeconds));
+            int lastShownSeconds = timeoutSec;
+            bool lastHadSpeech = false;
 
             try
             {
@@ -316,6 +349,27 @@ namespace UniversalVoiceTyping.App.Services
                     {
                         _speechTracker.MarkChunkDispatched(now);
                         _inFlightChunkTask = Task.Run(() => ProcessLiveChunkAsync(settings, ct), ct);
+                    }
+
+                    int remSec = _speechTracker.GetRemainingSilenceWholeSeconds(now, timeoutSec);
+                    bool hasSpeech = _speechTracker.HasSpeechInSession;
+                    if (remSec != lastShownSeconds || hasSpeech != lastHadSpeech)
+                    {
+                        lastShownSeconds = remSec;
+                        lastHadSpeech = hasSpeech;
+                        string countdownText = !hasSpeech
+                            ? $"Speak now • Auto-stops in {remSec}s"
+                            : (remSec >= timeoutSec
+                                ? $"Listening Live ({GetLanguageLabel(settings.SelectedLanguageCode)}{GetFormatLabel(settings)})..."
+                                : $"Paused • Auto-stops in {remSec}s");
+
+                        DispatchUi(() =>
+                        {
+                            if (_isListeningActive && _state == DictationState.Listening)
+                            {
+                                SetState(DictationState.Listening, countdownText);
+                            }
+                        });
                     }
                 }
             }
@@ -513,6 +567,10 @@ namespace UniversalVoiceTyping.App.Services
                 if (keepListeningState && _isListeningActive)
                 {
                     SetState(DictationState.Listening, $"Typed ({modeNote}): {cleanedUnicodeText}");
+                }
+                else if (keepListeningState)
+                {
+                    SetState(DictationState.Processing, $"Typed ({modeNote}): {cleanedUnicodeText}");
                 }
                 else
                 {

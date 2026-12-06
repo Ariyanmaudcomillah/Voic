@@ -24,21 +24,28 @@
                         Cursor="Hand"
                         Background="Transparent"
                         BorderThickness="0"
+                        ToolTip="Tap once for live voice typing (turns green &amp; waves while listening)"
                         AutomationProperties.Name="Start or Stop Voice Typing">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <Grid>
-                                <Ellipse x:Name="OuterWave" Width="154" Height="154" Fill="#14117DF6" RenderTransformOrigin="0.5,0.5">
+                            <Grid x:Name="MicHoverRoot" RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform>
+                                    <ScaleTransform x:Name="MicHoverScale" ScaleX="1.0" ScaleY="1.0"/>
+                                </Grid.RenderTransform>
+                                <Ellipse x:Name="OuterWave" Width="156" Height="156" Fill="#16117DF6" Opacity="0.75" RenderTransformOrigin="0.5,0.5">
                                     <Ellipse.RenderTransform>
                                         <ScaleTransform ScaleX="{Binding MicWaveOuterScale}" ScaleY="{Binding MicWaveOuterScale}"/>
                                     </Ellipse.RenderTransform>
                                 </Ellipse>
-                                <Ellipse x:Name="InnerWave" Width="140" Height="140" Fill="#24117DF6" RenderTransformOrigin="0.5,0.5">
+                                <Ellipse x:Name="InnerWave" Width="140" Height="140" Fill="#26117DF6" RenderTransformOrigin="0.5,0.5">
                                     <Ellipse.RenderTransform>
                                         <ScaleTransform ScaleX="{Binding MicWaveInnerScale}" ScaleY="{Binding MicWaveInnerScale}"/>
                                     </Ellipse.RenderTransform>
                                 </Ellipse>
-                                <Ellipse x:Name="CoreCircle" Width="126" Height="126" Stroke="#A8CCFB" StrokeThickness="2">
+                                <Ellipse x:Name="CoreCircle" Width="126" Height="126" Stroke="#A8CCFB" StrokeThickness="2" RenderTransformOrigin="0.5,0.5">
+                                    <Ellipse.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding MicCorePulseScale}" ScaleY="{Binding MicCorePulseScale}"/>
+                                    </Ellipse.RenderTransform>
                                     <Ellipse.Fill>
                                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                             <GradientStop Color="#2494FF" Offset="0"/>
@@ -59,27 +66,27 @@
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Visibility="Collapsed">
-                                    <Border Width="6" Height="28" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Border Width="6" Height="30" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
                                             <ScaleTransform ScaleY="{Binding WaveBar1Scale}"/>
                                         </Border.RenderTransform>
                                     </Border>
-                                    <Border Width="6" Height="28" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Border Width="6" Height="30" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
                                             <ScaleTransform ScaleY="{Binding WaveBar2Scale}"/>
                                         </Border.RenderTransform>
                                     </Border>
-                                    <Border Width="6" Height="28" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Border Width="6" Height="30" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
                                             <ScaleTransform ScaleY="{Binding WaveBar3Scale}"/>
                                         </Border.RenderTransform>
                                     </Border>
-                                    <Border Width="6" Height="28" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Border Width="6" Height="30" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
                                             <ScaleTransform ScaleY="{Binding WaveBar4Scale}"/>
                                         </Border.RenderTransform>
                                     </Border>
-                                    <Border Width="6" Height="28" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Border Width="6" Height="30" CornerRadius="3" Background="White" Margin="2.5,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
                                             <ScaleTransform ScaleY="{Binding WaveBar5Scale}"/>
                                         </Border.RenderTransform>
@@ -87,20 +94,53 @@
                                 </StackPanel>
                             </Grid>
                             <ControlTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsListening}" Value="True">
-                                    <Setter TargetName="OuterWave" Property="Fill" Value="#1A10B981"/>
-                                    <Setter TargetName="InnerWave" Property="Fill" Value="#3010B981"/>
+                                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                    <Setter TargetName="OuterWave" Property="Fill" Value="#283B82F6"/>
+                                    <Setter TargetName="InnerWave" Property="Fill" Value="#423B82F6"/>
+                                    <Setter TargetName="CoreCircle" Property="Stroke" Value="#93C5FD"/>
+                                    <Setter TargetName="CoreCircle" Property="StrokeThickness" Value="3.5"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasMicError}" Value="True">
+                                    <Setter TargetName="OuterWave" Property="Fill" Value="#24EF4444"/>
+                                    <Setter TargetName="InnerWave" Property="Fill" Value="#3CEF4444"/>
+                                    <Setter TargetName="CoreCircle" Property="Stroke" Value="#FCA5A5"/>
+                                    <Setter TargetName="CoreCircle" Property="StrokeThickness" Value="3"/>
                                     <Setter TargetName="CoreCircle" Property="Fill">
                                         <Setter.Value>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                <GradientStop Color="#1CC88A" Offset="0"/>
-                                                <GradientStop Color="#0D9464" Offset="1"/>
+                                                <GradientStop Color="#F87171" Offset="0"/>
+                                                <GradientStop Color="#DC2626" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsListening}" Value="True">
+                                    <Setter TargetName="OuterWave" Property="Fill" Value="#2610B981"/>
+                                    <Setter TargetName="InnerWave" Property="Fill" Value="#4410B981"/>
+                                    <Setter TargetName="OuterWave" Property="Opacity" Value="1.0"/>
+                                    <Setter TargetName="CoreCircle" Property="Stroke" Value="#A7F3D0"/>
+                                    <Setter TargetName="CoreCircle" Property="StrokeThickness" Value="3"/>
+                                    <Setter TargetName="CoreCircle" Property="Fill">
+                                        <Setter.Value>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#22D399" Offset="0"/>
+                                                <GradientStop Color="#059669" Offset="1"/>
                                             </LinearGradientBrush>
                                         </Setter.Value>
                                     </Setter>
                                     <Setter TargetName="HeroMicGlyph" Property="Visibility" Value="Collapsed"/>
                                     <Setter TargetName="HeroWaveBars" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="MicHoverScale" Property="ScaleX" Value="1.05"/>
+                                    <Setter TargetName="MicHoverScale" Property="ScaleY" Value="1.05"/>
+                                    <Setter TargetName="OuterWave" Property="Opacity" Value="1.0"/>
+                                    <Setter TargetName="CoreCircle" Property="StrokeThickness" Value="3"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="MicHoverScale" Property="ScaleX" Value="0.95"/>
+                                    <Setter TargetName="MicHoverScale" Property="ScaleY" Value="0.95"/>
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Button.Template>
@@ -131,6 +171,17 @@
                                    Foreground="#13294B"/>
                     </Border>
                 </StackPanel>
+
+                <TextBlock Text="{Binding StatusMessage}"
+                           Visibility="{Binding IsListening, Converter={StaticResource BoolToVis}}"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="#059669"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           MaxWidth="250"
+                           Margin="0,6,0,0"/>
             </StackPanel>
 
             <!-- Select Language & Output Format Card -->

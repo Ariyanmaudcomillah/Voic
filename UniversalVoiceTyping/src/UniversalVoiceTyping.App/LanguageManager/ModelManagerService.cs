@@ -74,6 +74,57 @@ namespace UniversalVoiceTyping.App.LanguageManager
                 string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase));
         }
 
+        public ModelManifestEntry? ResolveBestInstalledModel(
+            string? preferredModelId,
+            string languageCode,
+            string storageDirectory,
+            bool excludeWeakForBangla = false)
+        {
+            if (!string.IsNullOrWhiteSpace(preferredModelId))
+            {
+                var preferred = GetModelById(preferredModelId!);
+                if (preferred != null &&
+                    preferred.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase)) &&
+                    !(excludeWeakForBangla && string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                      (preferred.Id == "whisper-tiny" || preferred.Id == "whisper-base")))
+                {
+                    var check = InspectInstalledModel(storageDirectory, preferred, verifyFullChecksum: false);
+                    if (check.IsValid)
+                    {
+                        return preferred;
+                    }
+                }
+            }
+
+            string[] priorityOrder = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase)
+                ? new[] { "whisper-bengali-medium-q4", "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small", "whisper-base", "whisper-tiny" }
+                : new[] { "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small", "whisper-base", "whisper-tiny" };
+
+            foreach (string id in priorityOrder)
+            {
+                if (excludeWeakForBangla && string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
+                    (id == "whisper-tiny" || id == "whisper-base"))
+                {
+                    continue;
+                }
+
+                var candidate = GetModelById(id);
+                if (candidate == null) continue;
+                if (!candidate.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var check = InspectInstalledModel(storageDirectory, candidate, verifyFullChecksum: false);
+                if (check.IsValid)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
         public string GetModelFilePath(string storageDirectory, ModelManifestEntry model)
         {
             return Path.Combine(storageDirectory, model.FileName);

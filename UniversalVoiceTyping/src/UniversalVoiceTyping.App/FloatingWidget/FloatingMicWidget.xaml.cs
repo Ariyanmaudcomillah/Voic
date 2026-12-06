@@ -1,9 +1,11 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using UniversalVoiceTyping.App.Models;
 
 namespace UniversalVoiceTyping.App.FloatingWidget
@@ -29,10 +31,10 @@ namespace UniversalVoiceTyping.App.FloatingWidget
         private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
         private DictationState _currentState = DictationState.Idle;
-        private int _wavePhase;
-        private bool _lastWasIdleZero;
-        private int _lastLevelTick;
+        private double _wavePhaseRad;
+        private float _latestBoostedLevel;
         private string _lastVisualKey = string.Empty;
+        private readonly DispatcherTimer _waveTimer;
 
         public event Action? ToggleDictationRequested;
         public event Action? ToggleBijoyRequested;
@@ -44,6 +46,17 @@ namespace UniversalVoiceTyping.App.FloatingWidget
         public FloatingMicWidget()
         {
             InitializeComponent();
+            _waveTimer = new DispatcherTimer(DispatcherPriority.Render, Dispatcher)
+            {
+                Interval = TimeSpan.FromMilliseconds(55)
+            };
+            _waveTimer.Tick += (_, _) => OnWaveTimerTick();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _waveTimer.Stop();
+            base.OnClosed(e);
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -92,6 +105,8 @@ namespace UniversalVoiceTyping.App.FloatingWidget
             }
         }
 
+        private string _lastStyleKey = string.Empty;
+
         public void UpdateState(DictationState state, string languageCode, bool isBijoyMode, string statusSummary)
         {
             string shortHint = string.IsNullOrWhiteSpace(statusSummary)
@@ -106,95 +121,150 @@ namespace UniversalVoiceTyping.App.FloatingWidget
             _lastVisualKey = visualKey;
             _currentState = state;
 
-            LanguageBadgeText.Text = languageCode switch
-            {
-                "bn" => "বাংলা (bn)",
-                "ar" => "العربية (ar)",
-                "ur" => "اردو (ur)",
-                _ => "English (en)"
-            };
-
-            bool isBengali = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase);
-            FormatToggleBtn.Visibility = isBengali ? Visibility.Visible : Visibility.Collapsed;
-            if (isBengali)
-            {
-                FormatBadgeBorder.Background = new SolidColorBrush(isBijoyMode ? Color.FromRgb(236, 253, 245) : Colors.White);
-                FormatBadgeBorder.BorderBrush = new SolidColorBrush(isBijoyMode ? Color.FromRgb(16, 185, 129) : Color.FromRgb(191, 215, 251));
-                FormatBadgeText.Text = isBijoyMode ? "Bijoy" : "Unicode";
-                FormatBadgeText.Foreground = new SolidColorBrush(isBijoyMode ? Color.FromRgb(4, 120, 87) : Color.FromRgb(15, 84, 189));
-            }
-
             SubtitleLine.ToolTip = statusSummary;
+            string styleKey = $"{(int)state}|{languageCode}|{isBijoyMode}";
+            bool styleChanged = !string.Equals(_lastStyleKey, styleKey, StringComparison.Ordinal);
+            _lastStyleKey = styleKey;
+
+            if (styleChanged)
+            {
+                LanguageBadgeText.Text = languageCode switch
+                {
+                    "bn" => "বাংলা (bn)",
+                    "ar" => "العربية (ar)",
+                    "ur" => "اردو (ur)",
+                    _ => "English (en)"
+                };
+
+                bool isBengali = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase);
+                FormatToggleBtn.Visibility = isBengali ? Visibility.Visible : Visibility.Collapsed;
+                if (isBengali)
+                {
+                    FormatBadgeBorder.Background = new SolidColorBrush(isBijoyMode ? Color.FromRgb(236, 253, 245) : Colors.White);
+                    FormatBadgeBorder.BorderBrush = new SolidColorBrush(isBijoyMode ? Color.FromRgb(16, 185, 129) : Color.FromRgb(191, 215, 251));
+                    FormatBadgeText.Text = isBijoyMode ? "Bijoy" : "Unicode";
+                    FormatBadgeText.Foreground = new SolidColorBrush(isBijoyMode ? Color.FromRgb(4, 120, 87) : Color.FromRgb(15, 84, 189));
+                }
+            }
 
             switch (state)
             {
                 case DictationState.Listening:
                     TitleLine.Text = "Listening Live...";
-                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Speak now • Auto-stops" : shortHint;
-                    ApplyMicVisualStyle(
-                        Color.FromRgb(28, 200, 138),
-                        Color.FromRgb(13, 148, 100),
-                        Color.FromArgb(44, 16, 185, 129),
-                        Color.FromArgb(72, 16, 185, 129),
-                        showWaveBars: true);
+                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Speak now • Auto-stops in 3s" : shortHint;
+                    if (styleChanged)
+                    {
+                        ApplyMicVisualStyle(
+                            Color.FromRgb(34, 211, 153),
+                            Color.FromRgb(5, 150, 105),
+                            Color.FromRgb(167, 243, 208),
+                            2.6,
+                            Color.FromArgb(52, 16, 185, 129),
+                            Color.FromArgb(88, 16, 185, 129),
+                            showWaveBars: true);
+                        if (!_waveTimer.IsEnabled)
+                        {
+                            _waveTimer.Start();
+                        }
+                        RenderLiveWaveFrame();
+                    }
                     break;
 
                 case DictationState.Processing:
+                    _waveTimer.Stop();
+                    _latestBoostedLevel = 0f;
                     TitleLine.Text = "Recognizing...";
                     SubtitleLine.Text = "Offline processing";
-                    ApplyMicVisualStyle(
-                        Color.FromRgb(59, 130, 246),
-                        Color.FromRgb(29, 78, 216),
-                        Color.FromArgb(26, 37, 99, 235),
-                        Color.FromArgb(40, 37, 99, 235),
-                        showWaveBars: false);
-                    UpdateAudioLevel(0f);
+                    if (styleChanged)
+                    {
+                        ApplyMicVisualStyle(
+                            Color.FromRgb(59, 130, 246),
+                            Color.FromRgb(29, 78, 216),
+                            Color.FromRgb(147, 197, 253),
+                            2.5,
+                            Color.FromArgb(36, 37, 99, 235),
+                            Color.FromArgb(56, 37, 99, 235),
+                            showWaveBars: false);
+                        ResetWaveTransforms();
+                    }
                     break;
 
                 case DictationState.ModelNotReady:
+                    _waveTimer.Stop();
+                    _latestBoostedLevel = 0f;
                     TitleLine.Text = "Model Needed";
                     SubtitleLine.Text = "Tap mic to download";
-                    ApplyMicVisualStyle(
-                        Color.FromRgb(245, 158, 11),
-                        Color.FromRgb(217, 119, 6),
-                        Color.FromArgb(26, 245, 158, 11),
-                        Color.FromArgb(40, 245, 158, 11),
-                        showWaveBars: false);
-                    UpdateAudioLevel(0f);
+                    if (styleChanged)
+                    {
+                        ApplyMicVisualStyle(
+                            Color.FromRgb(245, 158, 11),
+                            Color.FromRgb(217, 119, 6),
+                            Color.FromRgb(253, 230, 138),
+                            2.0,
+                            Color.FromArgb(30, 245, 158, 11),
+                            Color.FromArgb(46, 245, 158, 11),
+                            showWaveBars: false);
+                        ResetWaveTransforms();
+                    }
                     break;
 
                 case DictationState.Error:
+                    _waveTimer.Stop();
+                    _latestBoostedLevel = 0f;
                     TitleLine.Text = "Tap Mic to Retry";
                     SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Click here for details" : shortHint;
-                    ApplyMicVisualStyle(
-                        Color.FromRgb(239, 68, 68),
-                        Color.FromRgb(185, 28, 28),
-                        Color.FromArgb(28, 239, 68, 68),
-                        Color.FromArgb(44, 239, 68, 68),
-                        showWaveBars: false);
-                    UpdateAudioLevel(0f);
+                    if (styleChanged)
+                    {
+                        ApplyMicVisualStyle(
+                            Color.FromRgb(239, 68, 68),
+                            Color.FromRgb(185, 28, 28),
+                            Color.FromRgb(252, 165, 165),
+                            2.2,
+                            Color.FromArgb(34, 239, 68, 68),
+                            Color.FromArgb(52, 239, 68, 68),
+                            showWaveBars: false);
+                        ResetWaveTransforms();
+                    }
                     break;
 
                 default:
+                    _waveTimer.Stop();
+                    _latestBoostedLevel = 0f;
                     TitleLine.Text = "Tap Mic Once";
                     SubtitleLine.Text = "Speak live • Auto-stops";
-                    ApplyMicVisualStyle(
-                        Color.FromRgb(32, 143, 255),
-                        Color.FromRgb(11, 99, 223),
-                        Color.FromArgb(26, 17, 125, 246),
-                        Color.FromArgb(40, 17, 125, 246),
-                        showWaveBars: false);
-                    UpdateAudioLevel(0f);
+                    if (styleChanged)
+                    {
+                        ApplyMicVisualStyle(
+                            Color.FromRgb(32, 143, 255),
+                            Color.FromRgb(11, 99, 223),
+                            Color.FromRgb(185, 217, 255),
+                            1.8,
+                            Color.FromArgb(30, 17, 125, 246),
+                            Color.FromArgb(48, 17, 125, 246),
+                            showWaveBars: false);
+                        ResetWaveTransforms();
+                    }
                     break;
             }
         }
 
-        private void ApplyMicVisualStyle(Color topColor, Color bottomColor, Color outerRing, Color innerRing, bool showWaveBars)
+        private void ApplyMicVisualStyle(
+            Color topColor,
+            Color bottomColor,
+            Color strokeColor,
+            double strokeThickness,
+            Color outerRing,
+            Color innerRing,
+            bool showWaveBars)
         {
             MicGradTop.Color = topColor;
             MicGradBottom.Color = bottomColor;
+            MicCircle.Stroke = new SolidColorBrush(strokeColor);
+            MicCircle.StrokeThickness = strokeThickness;
             WaveOuterRing.Fill = new SolidColorBrush(outerRing);
             WaveInnerRing.Fill = new SolidColorBrush(innerRing);
+            WaveOuterRing.Opacity = showWaveBars ? 0.92 : 0.55;
+            WaveInnerRing.Opacity = showWaveBars ? 0.96 : 0.72;
             MicGlyph.Visibility = showWaveBars ? Visibility.Collapsed : Visibility.Visible;
             WaveBarsPanel.Visibility = showWaveBars ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -203,49 +273,103 @@ namespace UniversalVoiceTyping.App.FloatingWidget
         {
             if (_currentState != DictationState.Listening)
             {
-                if (_lastWasIdleZero)
-                {
-                    return;
-                }
-                _lastWasIdleZero = true;
+                _latestBoostedLevel = 0f;
+                return;
             }
-            else
+
+            float safe = float.IsNaN(level) || float.IsInfinity(level) ? 0f : Math.Max(0f, Math.Min(1f, level));
+            _latestBoostedLevel = safe > _latestBoostedLevel
+                ? safe
+                : (_latestBoostedLevel * 0.60f + safe * 0.40f);
+            RenderLiveWaveFrame();
+        }
+
+        private void OnWaveTimerTick()
+        {
+            if (_currentState != DictationState.Listening)
             {
-                int tick = Environment.TickCount;
-                if (!_lastWasIdleZero && unchecked(tick - _lastLevelTick) < 100)
-                {
-                    return;
-                }
-                _lastLevelTick = tick;
-                _lastWasIdleZero = false;
+                _waveTimer.Stop();
+                ResetWaveTransforms();
+                return;
             }
 
-            double safe = _currentState == DictationState.Listening
-                ? Math.Max(0.08, Math.Min(1.0, double.IsNaN(level) || double.IsInfinity(level) ? 0.0 : level))
-                : 0.0;
+            _wavePhaseRad += 0.42;
+            if (_wavePhaseRad > Math.PI * 200)
+            {
+                _wavePhaseRad = 0;
+            }
 
-            _wavePhase = (_wavePhase + 1) % 6;
-            double ripple = _currentState == DictationState.Listening ? 0.04 * (_wavePhase % 3) : 0.0;
+            _latestBoostedLevel *= 0.88f;
+            RenderLiveWaveFrame();
+        }
 
-            double outerS = _currentState == DictationState.Listening ? 1.04 + safe * 0.40 + ripple : 1.0;
+        private void RenderLiveWaveFrame()
+        {
+            double level = Math.Max(0.0, Math.Min(1.0, _latestBoostedLevel));
+            double outerPulse = 0.08 * (0.5 + 0.5 * Math.Sin(_wavePhaseRad * 0.85 + 0.9));
+            double innerPulse = 0.05 * (0.5 + 0.5 * Math.Sin(_wavePhaseRad));
+            double corePulse = 0.025 * (0.5 + 0.5 * Math.Sin(_wavePhaseRad));
+
+            double outerS = 1.10 + outerPulse + Math.Min(0.46, level * 0.56);
             WaveOuterScale.ScaleX = outerS;
             WaveOuterScale.ScaleY = outerS;
 
-            double innerS = _currentState == DictationState.Listening ? 1.02 + safe * 0.24 + (ripple * 0.5) : 1.0;
+            double innerS = 1.05 + innerPulse + Math.Min(0.28, level * 0.34);
             WaveInnerScale.ScaleX = innerS;
             WaveInnerScale.ScaleY = innerS;
 
-            WaveBar1Scale.ScaleY = ClampScale(0.24 + safe * (0.44 + (_wavePhase % 2 == 0 ? 0.12 : 0.0)));
-            WaveBar2Scale.ScaleY = ClampScale(0.30 + safe * (0.62 + (_wavePhase % 3 == 1 ? 0.14 : 0.0)));
-            WaveBar3Scale.ScaleY = ClampScale(0.36 + safe * (0.70 + (_wavePhase % 2 == 1 ? 0.12 : 0.0)));
-            WaveBar4Scale.ScaleY = ClampScale(0.30 + safe * (0.58 + (_wavePhase % 3 == 2 ? 0.14 : 0.0)));
-            WaveBar5Scale.ScaleY = ClampScale(0.24 + safe * (0.44 + (_wavePhase % 2 == 1 ? 0.10 : 0.0)));
+            double circleS = 1.01 + corePulse + Math.Min(0.075, level * 0.085);
+            MicCircleScale.ScaleX = circleS;
+            MicCircleScale.ScaleY = circleS;
+
+            WaveBar1Scale.ScaleY = ComputeWaveBar(level, 0.58, 0.0);
+            WaveBar2Scale.ScaleY = ComputeWaveBar(level, 0.86, 1.1);
+            WaveBar3Scale.ScaleY = ComputeWaveBar(level, 1.00, 2.2);
+            WaveBar4Scale.ScaleY = ComputeWaveBar(level, 0.84, 3.3);
+            WaveBar5Scale.ScaleY = ComputeWaveBar(level, 0.60, 4.4);
         }
 
-        private static double ClampScale(double s) => Math.Max(0.20, Math.Min(1.05, s));
+        private double ComputeWaveBar(double level, double weight, double phaseOffset)
+        {
+            double osc = 0.5 + 0.5 * Math.Sin(_wavePhaseRad * 1.45 + phaseOffset);
+            double voiceAmp = Math.Max(0.18, Math.Min(1.0, level * 0.95 + osc * 0.28));
+            return Math.Max(0.22, Math.Min(1.05, 0.24 + (voiceAmp * 0.78 * weight)));
+        }
+
+        private void ResetWaveTransforms()
+        {
+            WaveOuterScale.ScaleX = 1.0;
+            WaveOuterScale.ScaleY = 1.0;
+            WaveInnerScale.ScaleX = 1.0;
+            WaveInnerScale.ScaleY = 1.0;
+            MicCircleScale.ScaleX = 1.0;
+            MicCircleScale.ScaleY = 1.0;
+            WaveBar1Scale.ScaleY = 0.28;
+            WaveBar2Scale.ScaleY = 0.45;
+            WaveBar3Scale.ScaleY = 0.60;
+            WaveBar4Scale.ScaleY = 0.45;
+            WaveBar5Scale.ScaleY = 0.28;
+        }
+
+        private static bool IsButtonAncestor(DependencyObject? source)
+        {
+            while (source != null)
+            {
+                if (source is ButtonBase)
+                {
+                    return true;
+                }
+                source = VisualTreeHelper.GetParent(source);
+            }
+            return false;
+        }
 
         private void WidgetSurface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (IsButtonAncestor(e.OriginalSource as DependencyObject))
+            {
+                return;
+            }
             if (e.ButtonState == MouseButtonState.Pressed)
             {
                 try

@@ -137,6 +137,38 @@ bool extract_mono_float(const uint8_t* data, UINT32 frames, const WAVEFORMATEX* 
         return true;
     }
 
+    if (is_pcm && bps == 8) {
+        for (UINT32 i = 0; i < frames; ++i) {
+            float sum = 0.0f;
+            for (uint16_t c = 0; c < ch; ++c) {
+                sum += (static_cast<float>(data[i * ch + c]) - 128.0f) / 128.0f;
+            }
+            out_mono[i] = sum / static_cast<float>(ch);
+        }
+        return true;
+    }
+
+    return false;
+}
+
+bool is_supported_mix_format(const WAVEFORMATEX* fmt) {
+    if (!fmt || fmt->nChannels == 0 || fmt->nSamplesPerSec == 0) return false;
+    bool is_float = false;
+    bool is_pcm = false;
+    if (fmt->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
+        is_float = true;
+    } else if (fmt->wFormatTag == WAVE_FORMAT_PCM) {
+        is_pcm = true;
+    } else if (fmt->wFormatTag == WAVE_FORMAT_EXTENSIBLE && fmt->cbSize >= 22) {
+        const auto* ext = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(fmt);
+        if (IsEqualGUID(ext->SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT)) {
+            is_float = true;
+        } else if (IsEqualGUID(ext->SubFormat, KSDATAFORMAT_SUBTYPE_PCM)) {
+            is_pcm = true;
+        }
+    }
+    if (is_float) return fmt->wBitsPerSample == 32;
+    if (is_pcm) return fmt->wBitsPerSample == 8 || fmt->wBitsPerSample == 16 || fmt->wBitsPerSample == 24 || fmt->wBitsPerSample == 32;
     return false;
 }
 
@@ -439,6 +471,11 @@ void AudioCapture::wasapi_loop(std::wstring device_id, bool record_samples) {
         WAVEFORMATEX* mix_fmt = nullptr;
         hr = audio_client->GetMixFormat(&mix_fmt);
         if (FAILED(hr) || !mix_fmt) {
+            winmm_loop(L"", record_samples);
+            return;
+        }
+        if (!is_supported_mix_format(mix_fmt)) {
+            CoTaskMemFree(mix_fmt);
             winmm_loop(L"", record_samples);
             return;
         }
