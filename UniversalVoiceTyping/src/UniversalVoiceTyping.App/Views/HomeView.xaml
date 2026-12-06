@@ -30,7 +30,7 @@
                         <ControlTemplate TargetType="Button">
                             <Grid x:Name="MicHoverRoot" RenderTransformOrigin="0.5,0.5">
                                 <Grid.RenderTransform>
-                                    <ScaleTransform x:Name="MicHoverScale" ScaleX="1.0" ScaleY="1.0"/>
+                                    <ScaleTransform ScaleX="1.0" ScaleY="1.0"/>
                                 </Grid.RenderTransform>
                                 <Ellipse x:Name="OuterWave" Width="156" Height="156" Fill="#16117DF6" Opacity="0.75" RenderTransformOrigin="0.5,0.5">
                                     <Ellipse.RenderTransform>
@@ -132,14 +132,20 @@
                                     <Setter TargetName="HeroWaveBars" Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="MicHoverScale" Property="ScaleX" Value="1.05"/>
-                                    <Setter TargetName="MicHoverScale" Property="ScaleY" Value="1.05"/>
+                                    <Setter TargetName="MicHoverRoot" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <ScaleTransform ScaleX="1.05" ScaleY="1.05"/>
+                                        </Setter.Value>
+                                    </Setter>
                                     <Setter TargetName="OuterWave" Property="Opacity" Value="1.0"/>
                                     <Setter TargetName="CoreCircle" Property="StrokeThickness" Value="3"/>
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
-                                    <Setter TargetName="MicHoverScale" Property="ScaleX" Value="0.95"/>
-                                    <Setter TargetName="MicHoverScale" Property="ScaleY" Value="0.95"/>
+                                    <Setter TargetName="MicHoverRoot" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <ScaleTransform ScaleX="0.95" ScaleY="0.95"/>
+                                        </Setter.Value>
+                                    </Setter>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

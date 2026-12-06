@@ -100,18 +100,24 @@
                     <ControlTemplate TargetType="Button">
                         <Grid x:Name="WidgetHoverGrid" RenderTransformOrigin="0.5,0.5">
                             <Grid.RenderTransform>
-                                <ScaleTransform x:Name="WidgetHoverScale" ScaleX="1.0" ScaleY="1.0"/>
+                                <ScaleTransform ScaleX="1.0" ScaleY="1.0"/>
                             </Grid.RenderTransform>
                             <ContentPresenter/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="WidgetHoverScale" Property="ScaleX" Value="1.06"/>
-                                <Setter TargetName="WidgetHoverScale" Property="ScaleY" Value="1.06"/>
+                                <Setter TargetName="WidgetHoverGrid" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="1.06" ScaleY="1.06"/>
+                                    </Setter.Value>
+                                </Setter>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="WidgetHoverScale" Property="ScaleX" Value="0.94"/>
-                                <Setter TargetName="WidgetHoverScale" Property="ScaleY" Value="0.94"/>
+                                <Setter TargetName="WidgetHoverGrid" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.94" ScaleY="0.94"/>
+                                    </Setter.Value>
+                                </Setter>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

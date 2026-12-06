@@ -61,12 +61,34 @@ def check_required_files(root: Path) -> list[str]:
 
 def check_xml_files(root: Path) -> list[str]:
     errors = []
+    non_framework_tags = {
+        "ScaleTransform", "RotateTransform", "TranslateTransform", "SkewTransform",
+        "TransformGroup", "SolidColorBrush", "LinearGradientBrush", "GradientStop",
+    }
     for ext in ("*.xaml", "*.csproj", "*.manifest"):
         for path in root.rglob(ext):
             try:
-                ET.parse(path)
+                tree = ET.parse(path)
             except ET.ParseError as exc:
                 errors.append(f"XML parse error in {path.relative_to(root)}: {exc}")
+                continue
+
+            if path.suffix.lower() == ".xaml":
+                xaml_ns = "http://schemas.microsoft.com/winfx/2006/xaml"
+                freezable_names = set()
+                setter_targets = []
+                for elem in tree.iter():
+                    local_tag = elem.tag.split("}")[-1]
+                    x_name = elem.attrib.get(f"{{{xaml_ns}}}Name") or elem.attrib.get("Name")
+                    if x_name and local_tag in non_framework_tags:
+                        freezable_names.add(x_name)
+                    if local_tag == "Setter" and "TargetName" in elem.attrib:
+                        setter_targets.append(elem.attrib["TargetName"])
+                for tgt in setter_targets:
+                    if tgt in freezable_names:
+                        errors.append(
+                            f"WPF MC4111 risk in {path.relative_to(root)}: Setter TargetName='{tgt}' targets a Freezable transform/brush instead of a FrameworkElement."
+                        )
     return errors
 
 
