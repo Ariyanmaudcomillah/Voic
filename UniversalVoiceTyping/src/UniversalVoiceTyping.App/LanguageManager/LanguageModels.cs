@@ -6,10 +6,7 @@ namespace UniversalVoiceTyping.App.LanguageManager
 {
     public enum SupportedLanguageCode
     {
-        bn,
-        ar,
-        en,
-        ur
+        bn
     }
 
     [DataContract]
@@ -128,7 +125,7 @@ namespace UniversalVoiceTyping.App.LanguageManager
         public bool IsOfflineReady { get; set; }
         public string ActiveModelName { get; set; } = string.Empty;
         public string QualityNote { get; set; } = string.Empty;
-        public string StorageNote { get; set; } = "Shared Multilingual Model";
+        public string StorageNote { get; set; } = "Dedicated Bangla Offline Model";
         public string StatusSummary { get; set; } = "Model not downloaded";
     }
 }

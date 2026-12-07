@@ -20,11 +20,12 @@ namespace UniversalVoiceTyping.App.Services
     /// </summary>
     public sealed class SpeechActivityTracker
     {
-        public const float DefaultNoiseFloor = 0.025f;
-        public const float MinThreshold = 0.035f;
+        public const float DefaultNoiseFloor = 0.012f;
+        public const float MinThreshold = 0.020f;
 
         private readonly object _lock = new object();
         private float _noiseFloor = DefaultNoiseFloor;
+        private float _peakLevelInSession;
         private int _consecutiveActiveFrames;
         private long _sessionStartTicks;
         private long _chunkStartTicks;
@@ -36,7 +37,8 @@ namespace UniversalVoiceTyping.App.Services
         {
             lock (_lock)
             {
-                _noiseFloor = Clamp(initialNoiseFloor, 0.010f, 0.16f);
+                _noiseFloor = Clamp(initialNoiseFloor, 0.008f, 0.16f);
+                _peakLevelInSession = 0f;
                 _consecutiveActiveFrames = 0;
                 _sessionStartTicks = nowTicks;
                 _chunkStartTicks = nowTicks;
@@ -57,6 +59,17 @@ namespace UniversalVoiceTyping.App.Services
             }
         }
 
+        public float PeakLevelInSession
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _peakLevelInSession;
+                }
+            }
+        }
+
         public float CurrentThreshold
         {
             get
@@ -72,8 +85,13 @@ namespace UniversalVoiceTyping.App.Services
         {
             lock (_lock)
             {
+                if (scaledLevel > _peakLevelInSession && !float.IsNaN(scaledLevel) && !float.IsInfinity(scaledLevel))
+                {
+                    _peakLevelInSession = scaledLevel;
+                }
+
                 float threshold = ComputeThreshold(_noiseFloor);
-                float strongPeakThreshold = Math.Max(0.11f, _noiseFloor * 2.8f);
+                float strongPeakThreshold = Math.Max(0.06f, _noiseFloor * 2.4f);
 
                 if (scaledLevel >= threshold)
                 {
@@ -96,7 +114,7 @@ namespace UniversalVoiceTyping.App.Services
                 if (scaledLevel >= 0f)
                 {
                     float bounded = Math.Min(0.16f, scaledLevel);
-                    _noiseFloor = Clamp((_noiseFloor * 0.88f) + (bounded * 0.12f), 0.010f, 0.16f);
+                    _noiseFloor = Clamp((_noiseFloor * 0.88f) + (bounded * 0.12f), 0.008f, 0.16f);
                 }
 
                 return false;
@@ -123,7 +141,8 @@ namespace UniversalVoiceTyping.App.Services
             bool isChunkInFlight,
             double phrasePauseMs,
             double minChunkDurationForPauseFlushMs,
-            double maxChunkDurationMs)
+            double maxChunkDurationMs,
+            bool allowChunkFlushing = true)
         {
             lock (_lock)
             {
@@ -144,7 +163,7 @@ namespace UniversalVoiceTyping.App.Services
                     return new LiveMonitorDecision(shouldStopSilence: true, shouldFlushChunk: false);
                 }
 
-                if (!isChunkInFlight && _hasSpeechInChunk)
+                if (allowChunkFlushing && !isChunkInFlight && _hasSpeechInChunk)
                 {
                     bool pauseFlush = silenceMs >= phrasePauseMs && chunkAgeMs >= minChunkDurationForPauseFlushMs;
                     bool maxFlush = chunkAgeMs >= maxChunkDurationMs;

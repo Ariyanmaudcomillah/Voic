@@ -184,7 +184,7 @@ namespace UniversalVoiceTyping.App
             _trayService = new TrayIconService();
             _trayService.StartRequested += () => Dispatcher.BeginInvoke(new Action(() => _coordinator.StartListening(_mainViewModel.CurrentSettings)));
             _trayService.StopRequested += () => Dispatcher.BeginInvoke(new Action(() => _coordinator.StopIfActive(_mainViewModel.CurrentSettings)));
-            _trayService.LanguageSelected += code => Dispatcher.BeginInvoke(new Action(() => _mainViewModel.SelectLanguage(code)));
+            _trayService.FormatSelected += isBijoy => Dispatcher.BeginInvoke(new Action(() => _mainViewModel.IsBijoyMode = isBijoy));
             _trayService.OpenMainRequested += () => Dispatcher.BeginInvoke(new Action(() => ShowMainWindow("Home")));
             _trayService.OpenSettingsRequested += () => Dispatcher.BeginInvoke(new Action(() => ShowMainWindow("Settings")));
             _trayService.OpenAboutRequested += () => Dispatcher.BeginInvoke(new Action(() => ShowMainWindow("About")));
@@ -321,7 +321,7 @@ namespace UniversalVoiceTyping.App
         private void SyncTrayAndWidget()
         {
             if (_mainViewModel == null) return;
-            _trayService?.UpdateState(_mainViewModel.DictationState, _mainViewModel.SelectedLanguageCode, _mainViewModel.StatusMessage);
+            _trayService?.UpdateState(_mainViewModel.DictationState, _mainViewModel.IsBijoyMode, _mainViewModel.StatusMessage);
             _floatingWidget?.UpdateState(
                 _mainViewModel.DictationState,
                 _mainViewModel.SelectedLanguageCode,

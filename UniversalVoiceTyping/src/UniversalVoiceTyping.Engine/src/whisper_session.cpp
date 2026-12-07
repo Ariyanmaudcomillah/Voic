@@ -333,7 +333,7 @@ bool WhisperSession::transcribe(
         return true; // Nothing recorded
     }
 
-    // 1. 20ms frame-based VAD silence trimming: reject room fan hum & single clicks before running Whisper
+    // 1. 20ms frame-based VAD silence trimming: preserve soft speech while trimming dead silence
     constexpr int kFrameSize = 320; // 20ms at 16kHz
     int first_active_sample = -1;
     int last_active_sample = -1;
@@ -351,21 +351,21 @@ bool WhisperSession::transcribe(
             frame_sq += static_cast<double>(s) * static_cast<double>(s);
         }
         double frame_rms = std::sqrt(frame_sq / static_cast<double>(count));
-        if (frame_rms >= 0.010 || (frame_peak >= 0.025f && frame_rms >= 0.0055)) {
+        if (frame_rms >= 0.0025 || (frame_peak >= 0.008f && frame_rms >= 0.0015)) {
             if (first_active_sample < 0) first_active_sample = start;
             last_active_sample = end;
             ++active_frames;
         }
     }
 
-    if (active_frames < 3 || first_active_sample < 0 || last_active_sample <= first_active_sample) {
+    if (active_frames < 2 || first_active_sample < 0 || last_active_sample <= first_active_sample) {
         return true; // Pure silence/ambient noise
     }
 
-    int trim_start = std::max(0, first_active_sample - 2400);
-    int trim_end = std::min(sample_count, last_active_sample + 2400);
+    int trim_start = std::max(0, first_active_sample - 3200);
+    int trim_end = std::min(sample_count, last_active_sample + 3200);
     int trimmed_len = trim_end - trim_start;
-    if (trimmed_len < 2400) { // < 150ms of active window
+    if (trimmed_len < 1600) { // < 100ms of active window
         return true;
     }
 
@@ -378,14 +378,14 @@ bool WhisperSession::transcribe(
         sum_sq += static_cast<double>(s) * static_cast<double>(s);
     }
     double rms = std::sqrt(sum_sq / static_cast<double>(trimmed_len));
-    if (peak < 0.022f || rms < 0.0055) {
-        return true; // Sub-speech background hum
+    if (peak < 0.006f || rms < 0.0018) {
+        return true; // Dead silence
     }
 
-    // 2. Gentle gain normalization ONLY for real speech (capped at 3.0x so background static isn't amplified)
+    // 2. Gentle gain normalization (capped at 8.0x so quiet laptop mics decode cleanly in Whisper)
     float gain = 1.0f;
-    if (peak > 0.02f && peak < 0.35f) {
-        gain = std::min(3.0f, 0.45f / peak);
+    if (peak > 0.005f && peak < 0.35f) {
+        gain = std::min(8.0f, 0.45f / peak);
     }
 
     int target_len = std::max(16000, trimmed_len);
@@ -404,23 +404,23 @@ bool WhisperSession::transcribe(
         use_beam_search ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
 
     wparams.n_threads = std::max(1, threads);
-    wparams.translate = false; // Transcribe in the selected native script (bn, ar, en, ur)
-    wparams.language = (language_code && *language_code) ? language_code : "en";
+    wparams.translate = false; // Transcribe in Bangla (bn)
+    wparams.language = (language_code && *language_code) ? language_code : "bn";
     wparams.detect_language = false;
     wparams.no_context = true;
     wparams.no_timestamps = true;
     wparams.single_segment = false; // Allow natural EOT termination without forcing warped segments
-    wparams.max_tokens = 96; // Cap runaway token loops while allowing full spoken sentences
-    wparams.audio_ctx = 0; // Keep full native 1500 encoder context; truncating to 512 breaks Bengali/non-English decoding
+    wparams.max_tokens = 192; // Support complete spoken Bengali sentences
+    wparams.audio_ctx = 0; // Keep full native 1500 encoder context for clean Bengali decoding
     wparams.print_special = false;
     wparams.print_progress = false;
     wparams.print_realtime = false;
     wparams.print_timestamps = false;
     wparams.suppress_blank = true;
     configure_non_speech_suppression(wparams, false);
-    wparams.no_speech_thold = 0.65f;
-    wparams.entropy_thold = 2.40f;
-    wparams.logprob_thold = -1.00f;
+    wparams.no_speech_thold = 0.80f;
+    wparams.entropy_thold = 2.80f;
+    wparams.logprob_thold = -1.50f;
     wparams.temperature = 0.0f;
     wparams.temperature_inc = 0.0f; // Single deterministic pass keeps CPU responsive
 
@@ -437,7 +437,7 @@ bool WhisperSession::transcribe(
     const int n_segments = whisper_full_n_segments(ctx_);
     std::string combined;
     for (int i = 0; i < n_segments; ++i) {
-        if (whisper_full_get_segment_no_speech_prob(ctx_, i) > 0.65f) {
+        if (whisper_full_get_segment_no_speech_prob(ctx_, i) > 0.85f) {
             continue;
         }
         const char* seg_text = whisper_full_get_segment_text(ctx_, i);

@@ -30,7 +30,7 @@ namespace UniversalVoiceTyping.Tests
                 var settings = new AppSettings
                 {
                     SelectedLanguageCode = "bn",
-                    SelectedModelId = "whisper-small",
+                    SelectedModelId = "whisper-bengali-medium-q4",
                     ModelStorageDirectory = emptyModelDir
                 };
 
@@ -45,12 +45,10 @@ namespace UniversalVoiceTyping.Tests
         }
 
         [TestMethod]
-        public void Coordinator_ReturnsCorrectLanguageDisplayLabels()
+        public void Coordinator_ReturnsBanglaDisplayLabel()
         {
-            Assert.AreEqual("Bangla (বাংলা)", DictationCoordinator.GetLanguageLabel("bn"));
-            Assert.AreEqual("Arabic (العربية)", DictationCoordinator.GetLanguageLabel("ar"));
-            Assert.AreEqual("English", DictationCoordinator.GetLanguageLabel("en"));
-            Assert.AreEqual("Urdu (اردو)", DictationCoordinator.GetLanguageLabel("ur"));
+            Assert.AreEqual("বাংলা (Bangla)", DictationCoordinator.GetLanguageLabel("bn"));
+            Assert.AreEqual("বাংলা (Bangla)", DictationCoordinator.GetLanguageLabel("ar"));
         }
 
         [TestMethod]
@@ -60,52 +58,51 @@ namespace UniversalVoiceTyping.Tests
             long t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
             tracker.Reset(t0);
 
-            // Simulate continuous low-level fan noise (0.04f) for 3.05 seconds
+            // Simulate continuous low-level fan noise (0.015f) for 3.05 seconds
             for (int ms = 100; ms <= 2900; ms += 60)
             {
                 long t = t0 + TimeSpan.FromMilliseconds(ms).Ticks;
-                bool isSpeech = tracker.ProcessLevelSample(0.04f, t);
+                bool isSpeech = tracker.ProcessLevelSample(0.015f, t);
                 Assert.IsFalse(isSpeech);
-                var decision = tracker.EvaluateTick(t, 3, false, 240, 380, 1500);
+                var decision = tracker.EvaluateTick(t, 3, false, 240, 380, 1500, allowChunkFlushing: false);
                 Assert.IsFalse(decision.ShouldStopSilence);
             }
 
             long tStop = t0 + TimeSpan.FromMilliseconds(3050).Ticks;
-            var stopDecision = tracker.EvaluateTick(tStop, 3, false, 240, 380, 1500);
+            var stopDecision = tracker.EvaluateTick(tStop, 3, false, 240, 380, 1500, allowChunkFlushing: false);
             Assert.IsTrue(stopDecision.ShouldStopSilence);
             Assert.IsFalse(tracker.HasSpeechInSession);
         }
 
         [TestMethod]
-        public void SpeechTracker_FlushesLiveChunk_AndStops3SecondsAfterSpeechEnds()
+        public void SpeechTracker_PostSpeechModeHoldsAudio_AndStops3SecondsAfterSpeechEnds()
         {
             var tracker = new SpeechActivityTracker();
             long t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
             tracker.Reset(t0);
 
-            // Real speech for 1600ms -> should trigger live chunk flush without stopping
+            // Real speech for 1600ms -> in post-speech mode (allowChunkFlushing: false), keeps full audio intact without chunking
             for (int ms = 100; ms <= 1650; ms += 50)
             {
                 long t = t0 + TimeSpan.FromMilliseconds(ms).Ticks;
                 tracker.ProcessLevelSample(0.28f, t);
             }
 
-            long tFlush = t0 + TimeSpan.FromMilliseconds(1660).Ticks;
-            var flushDecision = tracker.EvaluateTick(tFlush, 3, isChunkInFlight: false, 240, 380, 1500);
-            Assert.IsTrue(flushDecision.ShouldFlushChunk);
-            Assert.IsFalse(flushDecision.ShouldStopSilence);
+            long tMid = t0 + TimeSpan.FromMilliseconds(1660).Ticks;
+            var midDecision = tracker.EvaluateTick(tMid, 3, isChunkInFlight: false, 240, 380, 1500, allowChunkFlushing: false);
+            Assert.IsFalse(midDecision.ShouldFlushChunk);
+            Assert.IsFalse(midDecision.ShouldStopSilence);
             Assert.IsTrue(tracker.HasSpeechInSession);
-            tracker.MarkChunkDispatched(tFlush);
+            Assert.IsTrue(tracker.PeakLevelInSession >= 0.25f);
 
-            // Even while background transcription is still running (isChunkInFlight=true),
-            // 3 seconds of silence must trigger auto-stop promptly.
+            // 3 seconds of silence after speech stops session cleanly
             long tSilence = t0 + TimeSpan.FromMilliseconds(4700).Ticks;
-            var stopDecision = tracker.EvaluateTick(tSilence, 3, isChunkInFlight: true, 240, 380, 1500);
+            var stopDecision = tracker.EvaluateTick(tSilence, 3, isChunkInFlight: false, 240, 380, 1500, allowChunkFlushing: false);
             Assert.IsTrue(stopDecision.ShouldStopSilence);
         }
 
         [TestMethod]
-        public void CleanRecognizedText_FiltersSymbolsAndHallucinations_PreservesRealMultilingualText()
+        public void CleanRecognizedText_FiltersSymbolsAndHallucinations_PreservesRealBanglaText()
         {
             Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("াঁাঁাঁাঁাঁ"));
             Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("... --- !!!"));
@@ -113,26 +110,28 @@ namespace UniversalVoiceTyping.Tests
             Assert.AreEqual(string.Empty, DictationCoordinator.CleanRecognizedText("Thank you."));
 
             Assert.AreEqual("আমি বাংলায় লিখছি", DictationCoordinator.CleanRecognizedText(" আমি বাংলায় লিখছি "));
-            Assert.AreEqual("مرحبا بكم", DictationCoordinator.CleanRecognizedText("مرحبا بكم"));
-            Assert.AreEqual("Hello world 123", DictationCoordinator.CleanRecognizedText("Hello world 123"));
+            Assert.AreEqual("বাংলা ভয়েস টাইপিং", DictationCoordinator.CleanRecognizedText("বাংলা ভয়েস টাইপিং"));
         }
 
         [TestMethod]
-        public void SettingsService_MigratesLegacyJsonToLiveAutoDictationDefaults()
+        public void SettingsService_MigratesLegacyJsonToBanglaPostSpeechDefaults()
         {
             string tempDir = Path.Combine(Path.GetTempPath(), "uvt_settings_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDir);
             try
             {
                 string settingsPath = Path.Combine(tempDir, "settings.json");
-                File.WriteAllText(settingsPath, "{\"SelectedLanguageCode\":\"bn\",\"SettingsSchemaVersion\":1}");
+                File.WriteAllText(settingsPath, "{\"SelectedLanguageCode\":\"en\",\"SelectedModelId\":\"whisper-tiny\",\"SettingsSchemaVersion\":1}");
 
                 var svc = new SettingsService(settingsPath);
                 var loaded = svc.Load();
 
-                Assert.IsTrue(loaded.AutoLiveDictation);
+                Assert.AreEqual("bn", loaded.SelectedLanguageCode);
+                Assert.AreEqual("whisper-bengali-medium-q4", loaded.SelectedModelId);
+                Assert.IsFalse(loaded.AutoLiveDictation);
+                Assert.AreEqual(TextInsertionMethod.ClipboardPastePreserve, loaded.InsertionMethod);
                 Assert.AreEqual(3, loaded.SilenceTimeoutSeconds);
-                Assert.AreEqual(3, loaded.SettingsSchemaVersion);
+                Assert.AreEqual(4, loaded.SettingsSchemaVersion);
                 Assert.IsTrue(loaded.UnicodeKeystrokeDelayMs >= 1);
             }
             finally
@@ -161,8 +160,8 @@ namespace UniversalVoiceTyping.Tests
                     fs.SetLength(smallModel.ExpectedSizeBytes);
                 }
 
-                // Preferred is whisper-medium-q5 (missing), should auto-resolve to installed whisper-small
-                var resolved = modelMgr.ResolveBestInstalledModel("whisper-medium-q5", "bn", tempModelDir);
+                // Preferred is whisper-bengali-medium-q4 (missing), should auto-resolve to installed whisper-small
+                var resolved = modelMgr.ResolveBestInstalledModel("whisper-bengali-medium-q4", "bn", tempModelDir);
                 Assert.IsNotNull(resolved);
                 Assert.AreEqual("whisper-small", resolved!.Id);
             }
@@ -179,24 +178,24 @@ namespace UniversalVoiceTyping.Tests
             long t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
             tracker.Reset(t0);
 
-            // Steady 0.045f ambient fan hum over 3.05s adapts floor upward and still stops in 3s
+            // Steady 0.016f ambient fan hum over 3.05s still stops in 3s
             for (int ms = 100; ms <= 2900; ms += 60)
             {
                 long t = t0 + TimeSpan.FromMilliseconds(ms).Ticks;
-                tracker.ProcessLevelSample(0.045f, t);
+                tracker.ProcessLevelSample(0.016f, t);
             }
             Assert.IsFalse(tracker.HasSpeechInSession);
             Assert.AreEqual(1, tracker.GetRemainingSilenceWholeSeconds(t0 + TimeSpan.FromMilliseconds(2200).Ticks, 3));
-            Assert.IsTrue(tracker.EvaluateTick(t0 + TimeSpan.FromMilliseconds(3050).Ticks, 3, false, 240, 380, 1500).ShouldStopSilence);
+            Assert.IsTrue(tracker.EvaluateTick(t0 + TimeSpan.FromMilliseconds(3050).Ticks, 3, false, 240, 380, 1500, allowChunkFlushing: false).ShouldStopSilence);
 
-            // On a quiet mic (~0.008f), soft speech (~0.045f) within 3s is detected and keeps mic green
+            // On a quiet mic (~0.008f), soft speech (~0.032f) within 3s is detected and keeps mic green
             tracker.Reset(t0);
             for (int ms = 60; ms <= 480; ms += 60)
             {
                 tracker.ProcessLevelSample(0.008f, t0 + TimeSpan.FromMilliseconds(ms).Ticks);
             }
-            Assert.IsFalse(tracker.ProcessLevelSample(0.045f, t0 + TimeSpan.FromMilliseconds(600).Ticks)); // 1st frame hysteresis
-            Assert.IsTrue(tracker.ProcessLevelSample(0.045f, t0 + TimeSpan.FromMilliseconds(660).Ticks));  // 2nd frame confirms speech
+            Assert.IsFalse(tracker.ProcessLevelSample(0.032f, t0 + TimeSpan.FromMilliseconds(600).Ticks)); // 1st frame hysteresis
+            Assert.IsTrue(tracker.ProcessLevelSample(0.032f, t0 + TimeSpan.FromMilliseconds(660).Ticks));  // 2nd frame confirms speech
             Assert.IsTrue(tracker.HasSpeechInSession);
             Assert.AreEqual(3, tracker.GetRemainingSilenceWholeSeconds(t0 + TimeSpan.FromMilliseconds(700).Ticks, 3));
         }

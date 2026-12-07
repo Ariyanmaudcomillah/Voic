@@ -130,7 +130,7 @@ UVT_API int32_t UVT_CALL uvt_start_capture(
 }
 
 static bool has_speech_energy(const std::vector<float>& pcm) {
-    if (pcm.size() < 3200) { // < 0.20s at 16kHz
+    if (pcm.size() < 2400) { // < 0.15s at 16kHz
         return false;
     }
 
@@ -153,19 +153,19 @@ static bool has_speech_energy(const std::vector<float>& pcm) {
         }
         if (frame_peak > global_peak) global_peak = frame_peak;
         double frame_rms = std::sqrt(frame_sq / static_cast<double>(count));
-        if (frame_rms >= 0.010 || (frame_peak >= 0.025f && frame_rms >= 0.0055)) {
+        if (frame_rms >= 0.0025 || (frame_peak >= 0.008f && frame_rms >= 0.0015)) {
             ++active_frames;
             active_sum_sq += frame_sq;
             active_samples += count;
         }
     }
 
-    if (active_frames < 3 || active_samples == 0 || global_peak < 0.022f) {
+    if (active_frames < 2 || active_samples == 0 || global_peak < 0.006f) {
         return false;
     }
 
     double active_rms = std::sqrt(active_sum_sq / static_cast<double>(active_samples));
-    return active_rms >= 0.008;
+    return active_rms >= 0.0020;
 }
 
 UVT_API int32_t UVT_CALL uvt_stop_capture_and_transcribe(

@@ -16,27 +16,23 @@ namespace UniversalVoiceTyping.Tests
         }
 
         [TestMethod]
-        public void Manifest_ContainsExactlyFourLanguages_AndValidModels()
+        public void Manifest_ContainsBanglaOnly_AndValidBanglaModels()
         {
             var manager = new ModelManagerService(GetManifestPath());
-            Assert.AreEqual(4, manager.SupportedLanguages.Count);
+            Assert.AreEqual(1, manager.SupportedLanguages.Count);
             CollectionAssert.AreEquivalent(
-                new[] { "bn", "ar", "en", "ur" },
+                new[] { "bn" },
                 manager.SupportedLanguages.Select(l => l.Code).ToArray());
 
-            Assert.IsTrue(manager.AvailableModels.Count >= 4);
-            Assert.IsTrue(manager.AvailableModels.Any(m => m.IsSharedMultilingual));
-            Assert.IsTrue(manager.AvailableModels.Any(m => m.Id == "whisper-bengali-medium-q4"));
+            Assert.AreEqual(4, manager.AvailableModels.Count);
+            var recommended = manager.AvailableModels.FirstOrDefault(m => m.Id == "whisper-bengali-medium-q4");
+            Assert.IsNotNull(recommended);
+            Assert.IsTrue(recommended!.IsRecommended);
+            Assert.IsFalse(manager.AvailableModels.Any(m => m.Id == "whisper-tiny" || m.Id == "whisper-base"));
 
-            var allCodes = new[] { "bn", "ar", "en", "ur" };
             foreach (var model in manager.AvailableModels)
             {
-                Assert.IsTrue(model.SupportedLanguageCodes.Count >= 1);
-                Assert.IsTrue(model.SupportedLanguageCodes.All(c => allCodes.Contains(c)));
-                if (model.IsSharedMultilingual)
-                {
-                    CollectionAssert.AreEquivalent(allCodes, model.SupportedLanguageCodes.ToArray());
-                }
+                CollectionAssert.AreEquivalent(new[] { "bn" }, model.SupportedLanguageCodes.ToArray());
                 Assert.IsTrue(model.ExpectedSizeBytes > 0);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(model.Sha256) && string.IsNullOrWhiteSpace(model.Sha1));
             }
@@ -65,8 +61,8 @@ namespace UniversalVoiceTyping.Tests
                     FileName = "ggml-sample.bin",
                     ExpectedSizeBytes = payload.Length,
                     Sha256 = expectedSha256,
-                    IsSharedMultilingual = true,
-                    SupportedLanguageCodes = { "bn", "ar", "en", "ur" }
+                    IsSharedMultilingual = false,
+                    SupportedLanguageCodes = { "bn" }
                 };
 
                 var manager = new ModelManagerService(GetManifestPath());
@@ -99,10 +95,10 @@ namespace UniversalVoiceTyping.Tests
             Directory.CreateDirectory(tempDir);
             try
             {
-                string filePath = Path.Combine(tempDir, "ggml-base.bin");
+                string filePath = Path.Combine(tempDir, "ggml-small.bin");
                 File.WriteAllBytes(filePath, new byte[] { 1, 2, 3 });
 
-                var entry = new ModelManifestEntry { Id = "whisper-base", FileName = "ggml-base.bin" };
+                var entry = new ModelManifestEntry { Id = "whisper-small", FileName = "ggml-small.bin" };
                 var manager = new ModelManagerService(GetManifestPath());
 
                 bool deleted = manager.TryDeleteModel(tempDir, entry, _ => true, out string msg);

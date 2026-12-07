@@ -63,7 +63,7 @@ const COMPAT_ROWS = [
 
 const ACCEPTANCE_ITEMS = [
   { id: 1, title: 'Application builds from repository', status: 'Not tested (Requires Windows CI)', ok: false },
-  { id: 10, title: 'Language manifest (bn, ar, en, ur) & shared model rules', status: 'Passed (Validated)', ok: true },
+  { id: 10, title: 'Bangla-only manifest (bn) & Bengali Whisper models', status: 'Passed (Validated)', ok: true },
   { id: 11, title: 'Model download & SHA-256 / SHA-1 verifier logic', status: 'Implemented (Run test.yml on Windows)', ok: false },
   { id: 17, title: 'Unicode SendInput + Clipboard fallback + UIPI check', status: 'Implemented (Run on Windows)', ok: false },
   { id: 21, title: 'GitHub Actions workflows (build, test, release) valid', status: 'Passed (YAML & structure validated)', ok: true },
@@ -105,7 +105,7 @@ export default function App() {
                 </span>
               </div>
               <p className="text-xs text-[#4e688d]">
-                Speak • Type • Everywhere — Complete desktop source, workflows &amp; installer package
+                Bangla Offline Voice Typing • Post-Speech Unicode &amp; Bijoy — Complete desktop source, workflows &amp; installer package
               </p>
             </div>
           </div>
@@ -171,23 +171,36 @@ export default function App() {
               <section className="bg-white rounded-xl border border-[#d7e5f8] p-5 shadow-xs">
                 <h2 className="text-base font-bold text-[#0f2547] mb-3 flex items-center gap-2">
                   <Globe className="w-4 h-4 text-[#117df6]" />
-                  Supported Languages (Bangla Pro Q4 &amp; Multilingual Whisper.cpp)
+                  Bangla-Only Offline Voice Typing (Post-Speech + Unicode / Bijoy)
                 </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {summary.manifest.supportedLanguages.map((lang) => (
                     <div
                       key={lang.code}
-                      className="rounded-lg border border-[#d7e5f8] bg-[#f8fbff] p-3"
+                      className="rounded-lg border border-[#d7e5f8] bg-[#f8fbff] p-3.5"
                     >
                       <div className="text-xs font-bold text-[#0f54bd] uppercase">
-                        {lang.code} • {lang.scriptDirection.toUpperCase()}
+                        {lang.code} • {lang.scriptDirection.toUpperCase()} • BANGLA ONLY
                       </div>
                       <div className="text-base font-bold text-[#0f2547] mt-1">
-                        {lang.nativeName}
+                        {lang.nativeName} ({lang.englishName})
                       </div>
-                      <div className="text-xs text-[#4e688d]">{lang.englishName}</div>
+                      <div className="text-xs text-[#4e688d] mt-1">
+                        Output: Unicode &amp; Bijoy (SutonnyMJ)
+                      </div>
                     </div>
                   ))}
+                  <div className="rounded-lg border border-[#d7e5f8] bg-[#f8fbff] p-3.5">
+                    <div className="text-xs font-bold text-[#059669] uppercase">
+                      Post-Speech Mode • Quick Bangla Pad
+                    </div>
+                    <div className="text-sm font-bold text-[#0f2547] mt-1">
+                      কথা বলার পরে নির্ভুল বাংলা
+                    </div>
+                    <div className="text-xs text-[#4e688d] mt-1">
+                      Records complete utterance without chunk drops, auto-pastes via clipboard, and backs up to Quick Bangla Pad.
+                    </div>
+                  </div>
                 </div>
               </section>
 
@@ -238,10 +251,10 @@ export default function App() {
                     Universal Voice Typing-এ আপনাকে স্বাগতম।
                   </div>
                   <div className="text-[#1d4ed8] font-medium">
-                    আপনার কণ্ঠস্বর, আপনার ভাষা, আপনার টাইপিং।
+                    আপনার কণ্ঠস্বর, আপনার বাংলা, আপনার টাইপিং।
                   </div>
                   <p className="text-xs text-[#354f73] leading-relaxed">
-                    বাংলা, আরবি, ইংরেজি ও উর্দু ভাষায় অফলাইনে ভয়েস টাইপিংয়ের নতুন অভিজ্ঞতা।
+                    শুধুমাত্র বাংলা ভাষায় ১০০% অফলাইন ভয়েস টাইপিং — কথা শেষে নির্ভুল Unicode ও Bijoy লেখা।
                   </p>
                   <div className="text-xs font-semibold text-[#0f3d8a] pt-1">
                     Developed by মাওলানা মাহমুদুল হাসান আরমান

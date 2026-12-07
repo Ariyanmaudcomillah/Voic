@@ -15,7 +15,7 @@ namespace UniversalVoiceTyping.App.Settings
         public string SelectedLanguageCode { get; set; } = "bn";
 
         [DataMember]
-        public string SelectedModelId { get; set; } = "whisper-medium-q5";
+        public string SelectedModelId { get; set; } = "whisper-bengali-medium-q4";
 
         [DataMember]
         public string ModelStorageDirectory { get; set; } = GetDefaultModelDirectory();
@@ -57,13 +57,13 @@ namespace UniversalVoiceTyping.App.Settings
         public string HotkeyKeyDisplay { get; set; } = "V";
 
         [DataMember]
-        public TextInsertionMethod InsertionMethod { get; set; } = TextInsertionMethod.AutoUnicodeWithClipboardFallback;
+        public TextInsertionMethod InsertionMethod { get; set; } = TextInsertionMethod.ClipboardPastePreserve;
 
         [DataMember]
-        public int UnicodeKeystrokeDelayMs { get; set; } = 1;
+        public int UnicodeKeystrokeDelayMs { get; set; } = 2;
 
         [DataMember]
-        public int SettingsSchemaVersion { get; set; } = 3;
+        public int SettingsSchemaVersion { get; set; } = 4;
 
         [DataMember]
         public int InferenceThreads { get; set; } = GetSafeDefaultThreads();
@@ -78,7 +78,7 @@ namespace UniversalVoiceTyping.App.Settings
         public BengaliOutputMode BengaliOutputMode { get; set; } = BengaliOutputMode.Unicode;
 
         [DataMember]
-        public bool AutoLiveDictation { get; set; } = true;
+        public bool AutoLiveDictation { get; set; } = false;
 
         [DataMember]
         public int SilenceTimeoutSeconds { get; set; } = 3;
@@ -89,7 +89,7 @@ namespace UniversalVoiceTyping.App.Settings
             // DataContractJsonSerializer bypasses constructors and field initializers in .NET Framework 4.8.
             // Resetting defaults here prevents missing properties in older settings.json from defaulting to false/0.
             SelectedLanguageCode = "bn";
-            SelectedModelId = "whisper-medium-q5";
+            SelectedModelId = "whisper-bengali-medium-q4";
             ModelStorageDirectory = GetDefaultModelDirectory();
             SelectedMicrophoneId = string.Empty;
             StartWithWindows = false;
@@ -103,14 +103,14 @@ namespace UniversalVoiceTyping.App.Settings
             HotkeyAlt = false;
             HotkeyVirtualKey = 0x56;
             HotkeyKeyDisplay = "V";
-            InsertionMethod = TextInsertionMethod.AutoUnicodeWithClipboardFallback;
-            UnicodeKeystrokeDelayMs = 1;
+            InsertionMethod = TextInsertionMethod.ClipboardPastePreserve;
+            UnicodeKeystrokeDelayMs = 2;
             SettingsSchemaVersion = 1;
             InferenceThreads = GetSafeDefaultThreads();
             UseBeamSearch = false;
             AppendTrailingSpace = true;
             BengaliOutputMode = BengaliOutputMode.Unicode;
-            AutoLiveDictation = true;
+            AutoLiveDictation = false;
             SilenceTimeoutSeconds = 3;
         }
 

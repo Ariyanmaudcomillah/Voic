@@ -98,8 +98,13 @@ namespace UniversalVoiceTyping.App.Settings
 
         private static void EnsureValidDefaults(AppSettings s)
         {
-            if (string.IsNullOrWhiteSpace(s.SelectedLanguageCode)) s.SelectedLanguageCode = "bn";
-            if (string.IsNullOrWhiteSpace(s.SelectedModelId)) s.SelectedModelId = "whisper-medium-q5";
+            s.SelectedLanguageCode = "bn";
+            if (string.IsNullOrWhiteSpace(s.SelectedModelId) ||
+                string.Equals(s.SelectedModelId, "whisper-tiny", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(s.SelectedModelId, "whisper-base", StringComparison.OrdinalIgnoreCase))
+            {
+                s.SelectedModelId = "whisper-bengali-medium-q4";
+            }
             if (string.IsNullOrWhiteSpace(s.ModelStorageDirectory)) s.ModelStorageDirectory = AppSettings.GetDefaultModelDirectory();
 
             if (s.SettingsSchemaVersion < 2)
@@ -118,17 +123,28 @@ namespace UniversalVoiceTyping.App.Settings
                 s.SettingsSchemaVersion = 2;
             }
 
-            if (s.SettingsSchemaVersion < 3)
+            if (s.SettingsSchemaVersion < 4)
             {
-                s.AutoLiveDictation = true;
+                s.SelectedLanguageCode = "bn";
+                s.AutoLiveDictation = false;
                 s.SilenceTimeoutSeconds = 3;
-                s.SettingsSchemaVersion = 3;
+                s.InsertionMethod = Models.TextInsertionMethod.ClipboardPastePreserve;
+                if (string.Equals(s.SelectedModelId, "whisper-medium-q5", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(s.SelectedModelId, "whisper-small", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Keep valid installed choice; ResolveBestInstalledModel handles fallback if missing
+                }
+                else if (string.IsNullOrWhiteSpace(s.SelectedModelId))
+                {
+                    s.SelectedModelId = "whisper-bengali-medium-q4";
+                }
+                s.SettingsSchemaVersion = 4;
             }
 
             if (s.InferenceThreads <= 0) s.InferenceThreads = AppSettings.GetSafeDefaultThreads();
             if (s.SilenceTimeoutSeconds < 2) s.SilenceTimeoutSeconds = 3;
             if (s.SilenceTimeoutSeconds > 10) s.SilenceTimeoutSeconds = 10;
-            if (s.UnicodeKeystrokeDelayMs < 1) s.UnicodeKeystrokeDelayMs = 1;
+            if (s.UnicodeKeystrokeDelayMs < 1) s.UnicodeKeystrokeDelayMs = 2;
             if (s.HotkeyVirtualKey <= 0)
             {
                 s.HotkeyControl = true;

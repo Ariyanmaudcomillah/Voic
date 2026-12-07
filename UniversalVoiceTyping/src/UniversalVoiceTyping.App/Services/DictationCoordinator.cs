@@ -82,9 +82,10 @@ namespace UniversalVoiceTyping.App.Services
 
         private ModelManifestEntry? ResolveModelForSettings(AppSettings settings)
         {
+            settings.SelectedLanguageCode = "bn";
             var resolved = _modelManager.ResolveBestInstalledModel(
                 settings.SelectedModelId,
-                settings.SelectedLanguageCode,
+                "bn",
                 settings.ModelStorageDirectory,
                 excludeWeakForBangla: false);
 
@@ -108,16 +109,17 @@ namespace UniversalVoiceTyping.App.Services
                 return _engine.IsModelLoaded;
             }
 
+            settings.SelectedLanguageCode = "bn";
             var model = ResolveModelForSettings(settings);
             if (model == null)
             {
-                SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model.");
+                SetState(DictationState.ModelNotReady, "কোনো বাংলা মডেল নেই। প্রথমে Bangla Models থেকে Bangla Pro Q4 ডাউনলোড করুন।");
                 return false;
             }
 
-            if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+            if (!SupportsLanguage(model, "bn"))
             {
-                SetState(DictationState.ModelNotReady, $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager.");
+                SetState(DictationState.ModelNotReady, $"{model.FileName} বাংলা সমর্থন করে না। Bangla Pro Q4 বা Medium Q5 ডাউনলোড করুন।");
                 return false;
             }
 
@@ -139,11 +141,7 @@ namespace UniversalVoiceTyping.App.Services
             }
 
             string formatSuffix = GetFormatLabel(settings);
-            string qualityHint = (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                                  (model.Id == "whisper-tiny" || model.Id == "whisper-base"))
-                ? " (Warning: Tiny/Base gives poor Bangla letters — use Bangla Pro Q4 or Medium Q5)"
-                : string.Empty;
-            SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready ({model.FileName}){qualityHint}");
+            SetState(DictationState.Idle, $"বাংলা{formatSuffix} প্রস্তুত ({model.FileName}) — কথা বলার পর লেখা উঠবে");
             return true;
         }
 
@@ -154,17 +152,18 @@ namespace UniversalVoiceTyping.App.Services
                 return _engine.IsModelLoaded;
             }
 
+            settings.SelectedLanguageCode = "bn";
             var resolvedInBg = await Task.Run(() =>
             {
                 var model = ResolveModelForSettings(settings);
                 if (model == null)
                 {
-                    return (model: (ModelManifestEntry?)null, ok: false, isError: false, message: "No model selected. Open Language Manager to download a speech model.");
+                    return (model: (ModelManifestEntry?)null, ok: false, isError: false, message: "কোনো বাংলা মডেল নেই। প্রথমে Bangla Models থেকে Bangla Pro Q4 ডাউনলোড করুন।");
                 }
 
-                if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+                if (!SupportsLanguage(model, "bn"))
                 {
-                    return (model: model, ok: false, isError: false, message: $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager.");
+                    return (model: model, ok: false, isError: false, message: $"{model.FileName} বাংলা সমর্থন করে না। Bangla Pro Q4 বা Medium Q5 ডাউনলোড করুন।");
                 }
 
                 var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model, verifyFullChecksum: false);
@@ -198,11 +197,7 @@ namespace UniversalVoiceTyping.App.Services
                 else if (resolvedInBg.model != null)
                 {
                     string formatSuffix = GetFormatLabel(settings);
-                    string qualityHint = (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                                          (resolvedInBg.model.Id == "whisper-tiny" || resolvedInBg.model.Id == "whisper-base"))
-                        ? " (Warning: Tiny/Base gives poor Bangla letters — use Bangla Pro Q4 or Medium Q5)"
-                        : string.Empty;
-                    SetState(DictationState.Idle, $"{GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix} is ready ({resolvedInBg.model.FileName}){qualityHint}");
+                    SetState(DictationState.Idle, $"বাংলা{formatSuffix} প্রস্তুত ({resolvedInBg.model.FileName}) — কথা বলার পর লেখা উঠবে");
                 }
             });
 
@@ -232,18 +227,19 @@ namespace UniversalVoiceTyping.App.Services
         {
             if (_isBusy || _state == DictationState.Listening) return;
 
+            settings.SelectedLanguageCode = "bn";
             var model = ResolveModelForSettings(settings);
             if (model == null)
             {
-                SetState(DictationState.ModelNotReady, "No model selected. Open Language Manager to download a speech model.");
+                SetState(DictationState.ModelNotReady, "কোনো বাংলা মডেল নেই। প্রথমে Bangla Models থেকে Bangla Pro Q4 ডাউনলোড করুন।");
                 return;
             }
 
-            if (!SupportsLanguage(model, settings.SelectedLanguageCode))
+            if (!SupportsLanguage(model, "bn"))
             {
                 SetState(
                     DictationState.ModelNotReady,
-                    $"{model.FileName} does not support {GetLanguageLabel(settings.SelectedLanguageCode)}. Activate Medium Q5, Small, or Large v3 Turbo Q5 in Language Manager.");
+                    $"{model.FileName} বাংলা সমর্থন করে না। Bangla Pro Q4 বা Medium Q5 ডাউনলোড করুন।");
                 return;
             }
 
@@ -252,7 +248,7 @@ namespace UniversalVoiceTyping.App.Services
             if (!alreadyLoaded)
             {
                 _isBusy = true;
-                SetState(DictationState.Processing, $"Loading {GetLanguageLabel(settings.SelectedLanguageCode)} offline model...");
+                SetState(DictationState.Processing, "বাংলা অফলাইন মডেল লোড হচ্ছে...");
                 bool loaded = await Task.Run(() =>
                 {
                     var verification = _modelManager.InspectInstalledModel(settings.ModelStorageDirectory, model, verifyFullChecksum: false);
@@ -289,24 +285,23 @@ namespace UniversalVoiceTyping.App.Services
             _isListeningActive = true;
 
             string formatSuffix = GetFormatLabel(settings);
-            string liveHint = settings.AutoLiveDictation
-                ? $"Listening Live ({GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix})... Speak now — stops automatically after {settings.SilenceTimeoutSeconds}s silence."
-                : $"Listening in {GetLanguageLabel(settings.SelectedLanguageCode)}{formatSuffix}... Click or press {settings.ToHotkeyBinding().DisplayText} to stop.";
+            int timeoutSec = Math.Max(2, Math.Min(10, settings.SilenceTimeoutSeconds));
+            string listenHint = settings.AutoLiveDictation
+                ? $"লাইভ শুনছি (বাংলা{formatSuffix}) • {timeoutSec}s চুপ থাকলে বন্ধ হবে"
+                : $"বাংলায় বলুন{formatSuffix} • কথা শেষে চাপুন (বা {timeoutSec}s থামুন)";
 
-            SetState(DictationState.Listening, liveHint);
+            SetState(DictationState.Listening, listenHint);
 
-            if (settings.AutoLiveDictation)
-            {
-                _liveSessionCts = new CancellationTokenSource();
-                _ = RunLiveMonitorLoopAsync(settings, _liveSessionCts.Token);
-            }
+            _liveSessionCts = new CancellationTokenSource();
+            _ = RunSessionMonitorLoopAsync(settings, _liveSessionCts.Token);
         }
 
-        private async Task RunLiveMonitorLoopAsync(AppSettings settings, CancellationToken ct)
+        private async Task RunSessionMonitorLoopAsync(AppSettings settings, CancellationToken ct)
         {
             int timeoutSec = Math.Max(2, Math.Min(10, settings.SilenceTimeoutSeconds));
             int lastShownSeconds = timeoutSec;
             bool lastHadSpeech = false;
+            bool allowChunks = settings.AutoLiveDictation;
 
             try
             {
@@ -327,7 +322,8 @@ namespace UniversalVoiceTyping.App.Services
                         isChunkInFlight,
                         PhrasePauseMs,
                         MinChunkDurationForPauseFlushMs,
-                        MaxChunkDurationMs);
+                        MaxChunkDurationMs,
+                        allowChunkFlushing: allowChunks);
 
                     if (decision.ShouldStopSilence)
                     {
@@ -345,7 +341,7 @@ namespace UniversalVoiceTyping.App.Services
                         break;
                     }
 
-                    if (decision.ShouldFlushChunk)
+                    if (allowChunks && decision.ShouldFlushChunk)
                     {
                         _speechTracker.MarkChunkDispatched(now);
                         _inFlightChunkTask = Task.Run(() => ProcessLiveChunkAsync(settings, ct), ct);
@@ -358,10 +354,10 @@ namespace UniversalVoiceTyping.App.Services
                         lastShownSeconds = remSec;
                         lastHadSpeech = hasSpeech;
                         string countdownText = !hasSpeech
-                            ? $"Speak now • Auto-stops in {remSec}s"
+                            ? $"এখন বাংলায় বলুন • {remSec}s চুপ থাকলে বন্ধ"
                             : (remSec >= timeoutSec
-                                ? $"Listening Live ({GetLanguageLabel(settings.SelectedLanguageCode)}{GetFormatLabel(settings)})..."
-                                : $"Paused • Auto-stops in {remSec}s");
+                                ? $"শুনছি (বাংলা{GetFormatLabel(settings)}) • শেষ হলে মাইক চাপুন বা থামুন"
+                                : $"থামছেন... {remSec}s পরে বাংলা লেখা উঠবে");
 
                         DispatchUi(() =>
                         {
@@ -386,7 +382,7 @@ namespace UniversalVoiceTyping.App.Services
                     {
                         _isListeningActive = false;
                         _engine.CancelCapture();
-                        SetState(DictationState.Error, $"Live voice loop error: {ex.Message}");
+                        SetState(DictationState.Error, $"ভয়েস মনিটর ত্রুটি: {ex.Message}");
                     }));
                 }
             }
@@ -410,11 +406,10 @@ namespace UniversalVoiceTyping.App.Services
                     return;
                 }
 
-                string langCode = string.IsNullOrWhiteSpace(settings.SelectedLanguageCode) ? "en" : settings.SelectedLanguageCode;
                 int threads = settings.InferenceThreads;
                 bool beam = settings.UseBeamSearch;
 
-                bool ok = _engine.TakeChunkAndTranscribe(langCode, threads, beam, out string text, out string err);
+                bool ok = _engine.TakeChunkAndTranscribe("bn", threads, beam, out string text, out string err);
                 if (!ok)
                 {
                     DispatchUi(() =>
@@ -450,35 +445,35 @@ namespace UniversalVoiceTyping.App.Services
             if (_isBusy || _state != DictationState.Listening) return;
 
             bool hadSpeechBeforeStop = _speechTracker.HasSpeechInSession;
+            float peakLevel = _speechTracker.PeakLevelInSession;
             _isBusy = true;
             _isListeningActive = false;
             CancelLiveMonitor();
 
-            if (!hadSpeechBeforeStop)
+            // On automatic silence stop with essentially dead air, skip Whisper cleanly.
+            // On manual stop, ALWAYS transcribe whatever was recorded so quiet mics are never discarded.
+            if (autoStoppedSilence && !hadSpeechBeforeStop && peakLevel < 0.015f)
             {
-                SetState(DictationState.Processing, "Stopping microphone (no speech detected)...");
+                SetState(DictationState.Processing, "কোনো শব্দ শোনা যায়নি, মাইক্রোফোন বন্ধ হচ্ছে...");
                 await Task.Run(() => _engine.CancelCapture()).ConfigureAwait(true);
                 _isBusy = false;
                 SetState(
                     DictationState.Idle,
-                    autoStoppedSilence
-                        ? "No speech heard for 3 seconds — stopped automatically. Tap mic to speak."
-                        : "No speech detected. Speak clearly and try again.");
+                    "মাইক্রোফোনে কোনো কথা শোনা যায়নি — আবার মাইকে চাপ দিয়ে কথা বলুন বা Settings-এ Mic পরীক্ষা করুন।");
                 return;
             }
 
-            SetState(DictationState.Processing, $"Finishing {GetLanguageLabel(settings.SelectedLanguageCode)} recognition...");
+            SetState(DictationState.Processing, "কথা থেকে বাংলা লেখা তৈরি হচ্ছে...");
 
             await _transcribeGate.WaitAsync().ConfigureAwait(true);
             try
             {
-                string langCode = string.IsNullOrWhiteSpace(settings.SelectedLanguageCode) ? "en" : settings.SelectedLanguageCode;
                 int threads = settings.InferenceThreads;
                 bool beam = settings.UseBeamSearch;
 
                 var result = await Task.Run(() =>
                 {
-                    bool ok = _engine.StopCaptureAndTranscribe(langCode, threads, beam, out string text, out string err);
+                    bool ok = _engine.StopCaptureAndTranscribe("bn", threads, beam, out string text, out string err);
                     return (ok, text, err);
                 }).ConfigureAwait(true);
 
@@ -491,10 +486,9 @@ namespace UniversalVoiceTyping.App.Services
                 string cleaned = CleanRecognizedText(result.text);
                 if (string.IsNullOrEmpty(cleaned))
                 {
-                    string idleMsg = autoStoppedSilence
-                        ? "Stopped automatically after silence. Tap mic to speak again."
-                        : "Finished speaking. Ready (Offline).";
-                    SetState(DictationState.Idle, idleMsg);
+                    SetState(
+                        DictationState.Idle,
+                        "কথা স্পষ্ট বোঝা যায়নি — মাইক্রোফোনের কাছে পরিষ্কারভাবে বাংলায় বলুন।");
                     return;
                 }
 
@@ -502,7 +496,7 @@ namespace UniversalVoiceTyping.App.Services
             }
             catch (Exception ex)
             {
-                SetState(DictationState.Error, $"Voice typing error: {ex.Message}");
+                SetState(DictationState.Error, $"বাংলা ভয়েস টাইপিং ত্রুটি: {ex.Message}");
             }
             finally
             {
@@ -513,8 +507,7 @@ namespace UniversalVoiceTyping.App.Services
 
         private void InsertRecognizedPhrase(string cleanedUnicodeText, AppSettings settings, bool keepListeningState)
         {
-            bool useBijoy = string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                            settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi;
+            bool useBijoy = settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi;
 
             string formatted = useBijoy
                 ? BengaliUnicodeToBijoyConverter.Convert(cleanedUnicodeText)
@@ -528,7 +521,7 @@ namespace UniversalVoiceTyping.App.Services
                 outcome = new TextInsertionOutcome
                 {
                     Success = true,
-                    MethodUsed = useBijoy ? "Quick Live Pad (Bijoy)" : "Quick Live Pad"
+                    MethodUsed = useBijoy ? "Quick Bangla Pad (Bijoy)" : "Quick Bangla Pad"
                 };
 
                 DispatchUi(() =>
@@ -545,6 +538,8 @@ namespace UniversalVoiceTyping.App.Services
                 {
                     _lastRecognizedText = cleanedUnicodeText;
                     LastRecognizedTextChanged?.Invoke(_lastRecognizedText);
+                    // Always also keep a copy inside Quick Bangla Pad so text is never lost even if external app ignores paste/SendInput
+                    InAppPadTextProduced?.Invoke(textToType);
                 });
             }
 
@@ -552,29 +547,30 @@ namespace UniversalVoiceTyping.App.Services
             {
                 if (!outcome.Success)
                 {
+                    string fallbackHint = outcome.ErrorMessage + " (লেখাটি অ্যাপের Quick Bangla Pad-এ সেভ করা হয়েছে — Copy করে নিন)";
                     if (keepListeningState && _isListeningActive)
                     {
-                        SetState(DictationState.Listening, outcome.ErrorMessage);
+                        SetState(DictationState.Listening, fallbackHint);
                     }
                     else
                     {
-                        SetState(DictationState.Error, outcome.ErrorMessage);
+                        SetState(DictationState.Idle, fallbackHint);
                     }
                     return;
                 }
 
-                string modeNote = useBijoy ? "Bijoy" : outcome.MethodUsed;
+                string modeNote = useBijoy ? "Bijoy" : "Unicode";
                 if (keepListeningState && _isListeningActive)
                 {
-                    SetState(DictationState.Listening, $"Typed ({modeNote}): {cleanedUnicodeText}");
+                    SetState(DictationState.Listening, $"লিখা হয়েছে ({modeNote}): {cleanedUnicodeText}");
                 }
                 else if (keepListeningState)
                 {
-                    SetState(DictationState.Processing, $"Typed ({modeNote}): {cleanedUnicodeText}");
+                    SetState(DictationState.Processing, $"লিখা হয়েছে ({modeNote}): {cleanedUnicodeText}");
                 }
                 else
                 {
-                    SetState(DictationState.Idle, $"Inserted via {modeNote}. Ready (Offline).");
+                    SetState(DictationState.Idle, $"বাংলা লেখা সম্পন্ন ({modeNote})। আবার বলতে মাইকে চাপুন।");
                 }
             });
         }
@@ -684,7 +680,7 @@ namespace UniversalVoiceTyping.App.Services
             CancelLiveMonitor();
 
             string displayMsg = string.IsNullOrWhiteSpace(message)
-                ? $"Microphone error (code {errorCode})."
+                ? $"মাইক্রোফোন ত্রুটি (code {errorCode})."
                 : message;
 
             DispatchUi(() =>
@@ -723,23 +719,14 @@ namespace UniversalVoiceTyping.App.Services
 
         private static string GetFormatLabel(AppSettings settings)
         {
-            if (string.Equals(settings.SelectedLanguageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi)
-            {
-                return " • Bijoy";
-            }
-            return string.Empty;
+            return settings.BengaliOutputMode == BengaliOutputMode.BijoyAnsi
+                ? " • Bijoy"
+                : " • Unicode";
         }
 
         public static string GetLanguageLabel(string code)
         {
-            switch (code)
-            {
-                case "bn": return "Bangla (বাংলা)";
-                case "ar": return "Arabic (العربية)";
-                case "ur": return "Urdu (اردو)";
-                default: return "English";
-            }
+            return "বাংলা (Bangla)";
         }
     }
 }

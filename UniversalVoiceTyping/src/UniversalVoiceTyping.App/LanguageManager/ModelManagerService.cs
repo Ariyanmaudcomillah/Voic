@@ -80,13 +80,13 @@ namespace UniversalVoiceTyping.App.LanguageManager
             string storageDirectory,
             bool excludeWeakForBangla = false)
         {
+            const string targetLang = "bn";
             if (!string.IsNullOrWhiteSpace(preferredModelId))
             {
                 var preferred = GetModelById(preferredModelId!);
                 if (preferred != null &&
-                    preferred.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase)) &&
-                    !(excludeWeakForBangla && string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                      (preferred.Id == "whisper-tiny" || preferred.Id == "whisper-base")))
+                    preferred.SupportedLanguageCodes.Exists(c => string.Equals(c, targetLang, StringComparison.OrdinalIgnoreCase)) &&
+                    !(excludeWeakForBangla && (preferred.Id == "whisper-tiny" || preferred.Id == "whisper-base")))
                 {
                     var check = InspectInstalledModel(storageDirectory, preferred, verifyFullChecksum: false);
                     if (check.IsValid)
@@ -96,21 +96,19 @@ namespace UniversalVoiceTyping.App.LanguageManager
                 }
             }
 
-            string[] priorityOrder = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase)
-                ? new[] { "whisper-bengali-medium-q4", "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small", "whisper-base", "whisper-tiny" }
-                : new[] { "whisper-large-v3-turbo-q5", "whisper-medium-q5", "whisper-small", "whisper-base", "whisper-tiny" };
+            string[] priorityOrder = new[]
+            {
+                "whisper-bengali-medium-q4",
+                "whisper-medium-q5",
+                "whisper-large-v3-turbo-q5",
+                "whisper-small"
+            };
 
             foreach (string id in priorityOrder)
             {
-                if (excludeWeakForBangla && string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                    (id == "whisper-tiny" || id == "whisper-base"))
-                {
-                    continue;
-                }
-
                 var candidate = GetModelById(id);
                 if (candidate == null) continue;
-                if (!candidate.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase)))
+                if (!candidate.SupportedLanguageCodes.Exists(c => string.Equals(c, targetLang, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
                 }

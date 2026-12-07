@@ -343,7 +343,7 @@ namespace UniversalVoiceTyping.App.Services
                         return;
                     }
 
-                    Thread.Sleep(260);
+                    Thread.Sleep(320);
                     outcome.Success = true;
                 }
                 catch (Exception ex)

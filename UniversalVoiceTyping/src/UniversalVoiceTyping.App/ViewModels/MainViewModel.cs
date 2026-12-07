@@ -48,8 +48,8 @@ namespace UniversalVoiceTyping.App.ViewModels
         public string MinimumRamText => $"{ManifestEntry.MinimumRamMb} MB+ RAM";
         public bool IsRecommended => ManifestEntry.IsRecommended;
         public string ScopeBadge => ManifestEntry.IsSharedMultilingual
-            ? "4 Languages (bn, ar, en, ur)"
-            : "Bangla Only (bn)";
+            ? "Bangla Fallback (bn)"
+            : "Bangla Fine-Tuned (bn)";
         public string ChecksumShort => !string.IsNullOrWhiteSpace(ManifestEntry.Sha256)
             ? $"SHA-256: {ManifestEntry.Sha256.Substring(0, 12)}..."
             : $"SHA-1: {ManifestEntry.Sha1.Substring(0, 12)}...";
@@ -75,7 +75,7 @@ namespace UniversalVoiceTyping.App.ViewModels
         public string ScriptBadge { get; set; } = string.Empty;
         public bool IsRightToLeft { get; set; }
         public string SamplePhrase { get; set; } = string.Empty;
-        public string StorageNote => "Shared Multilingual Model (1 download powers all 4 languages)";
+        public string StorageNote => "Dedicated Bangla Offline Model";
 
         public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
         public bool IsOfflineReady { get => _isOfflineReady; set => SetProperty(ref _isOfflineReady, value); }
@@ -377,11 +377,11 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         public string DictationButtonTitle => _dictationState switch
         {
-            DictationState.Listening => _settings.AutoLiveDictation ? "Listening Live... Speak Now" : "Listening... Click to Stop",
-            DictationState.Processing => "Preparing / Recognizing...",
-            DictationState.ModelNotReady => "Download Speech Model First",
-            DictationState.Error => "Microphone Issue — Click to Retry",
-            _ => _settings.AutoLiveDictation ? "Tap Once for Live Voice Typing" : "Click to Start Voice Typing"
+            DictationState.Listening => _settings.AutoLiveDictation ? "লাইভ শুনছি... বলুন" : "কথা শুনছি... শেষ হলে চাপুন",
+            DictationState.Processing => "বাংলা লেখা তৈরি হচ্ছে...",
+            DictationState.ModelNotReady => "আগে বাংলা মডেল ডাউনলোড করুন",
+            DictationState.Error => "মাইক্রোফোন সমস্যা — আবার চেষ্টা করুন",
+            _ => "মাইকে চাপ দিয়ে বাংলায় বলুন"
         };
 
         public string StatusMessage
@@ -804,22 +804,20 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         public void SelectLanguage(string languageCode)
         {
-            if (string.IsNullOrWhiteSpace(languageCode)) return;
-            _settings.SelectedLanguageCode = languageCode;
+            const string targetLang = "bn";
+            _settings.SelectedLanguageCode = targetLang;
 
             var activeModel = _modelManager.GetModelById(_settings.SelectedModelId);
             bool activeSupportsLang = activeModel != null &&
-                activeModel.SupportedLanguageCodes.Exists(c => string.Equals(c, languageCode, StringComparison.OrdinalIgnoreCase));
-            bool isWeakForBangla = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase) &&
-                (activeModel?.Id == "whisper-tiny" || activeModel?.Id == "whisper-base");
+                activeModel.SupportedLanguageCodes.Exists(c => string.Equals(c, targetLang, StringComparison.OrdinalIgnoreCase));
 
-            if (!activeSupportsLang || isWeakForBangla)
+            if (!activeSupportsLang)
             {
-                var betterInstalled = FindBestInstalledModelForLanguage(languageCode, excludeWeakForBangla: true);
+                var betterInstalled = FindBestInstalledModelForLanguage(targetLang, excludeWeakForBangla: false);
                 if (betterInstalled != null && !string.Equals(betterInstalled.Id, _settings.SelectedModelId, StringComparison.OrdinalIgnoreCase))
                 {
                     _settings.SelectedModelId = betterInstalled.Id;
-                    LanguageManagerMessage = $"Auto-selected {betterInstalled.Tier} ({betterInstalled.FileName}) for {DictationCoordinator.GetLanguageLabel(languageCode)}.";
+                    LanguageManagerMessage = $"বাংলা ভয়েস টাইপিংয়ের জন্য {betterInstalled.FileName} চালু হয়েছে।";
                 }
             }
 
@@ -827,7 +825,7 @@ namespace UniversalVoiceTyping.App.ViewModels
 
             foreach (var item in Languages)
             {
-                item.IsSelected = string.Equals(item.Code, languageCode, StringComparison.OrdinalIgnoreCase);
+                item.IsSelected = string.Equals(item.Code, targetLang, StringComparison.OrdinalIgnoreCase);
             }
 
             OnPropertyChanged(nameof(SelectedLanguageCode));
@@ -840,7 +838,7 @@ namespace UniversalVoiceTyping.App.ViewModels
 
         private ModelManifestEntry? FindBestInstalledModelForLanguage(string languageCode, bool excludeWeakForBangla)
         {
-            return _modelManager.ResolveBestInstalledModel(null, languageCode, _settings.ModelStorageDirectory, excludeWeakForBangla);
+            return _modelManager.ResolveBestInstalledModel(null, "bn", _settings.ModelStorageDirectory, excludeWeakForBangla);
         }
 
         public void ToggleBijoyOutputMode()
@@ -922,20 +920,13 @@ namespace UniversalVoiceTyping.App.ViewModels
 
                 if (langVm.IsOfflineReady)
                 {
-                    langVm.StatusSummary = $"Offline Ready ({activeModel!.FileName})";
-                }
-                else if (activeModel != null && !supported)
-                {
-                    var fallback = FindBestInstalledModelForLanguage(langVm.Code, excludeWeakForBangla: false);
-                    langVm.StatusSummary = fallback != null
-                        ? $"Auto-switches to {fallback.FileName} when selected"
-                        : "Requires a 4-language model (Medium Q5 / Small / Turbo)";
+                    langVm.StatusSummary = $"অফলাইনে প্রস্তুত ({activeModel!.FileName})";
                 }
                 else
                 {
                     langVm.StatusSummary = activeModel != null
-                        ? $"Requires {activeModel.FileName} download"
-                        : "No speech model selected";
+                        ? $"{activeModel.FileName} ডাউনলোড প্রয়োজন"
+                        : "কোনো বাংলা মডেল নির্বাচন করা নেই";
                 }
             }
         }
@@ -948,8 +939,8 @@ namespace UniversalVoiceTyping.App.ViewModels
             _downloadCts = new CancellationTokenSource();
             modelVm.IsDownloading = true;
             modelVm.DownloadProgress = 0;
-            modelVm.ProgressStage = "Starting download...";
-            LanguageManagerMessage = $"Downloading {modelVm.FileName} from {modelVm.SourceName}...";
+            modelVm.ProgressStage = "ডাউনলোড শুরু হচ্ছে...";
+            LanguageManagerMessage = $"{modelVm.FileName} ডাউনলোড হচ্ছে ({modelVm.SourceName})...";
 
             var progress = new Progress<ModelDownloadProgress>(p =>
             {
@@ -967,21 +958,11 @@ namespace UniversalVoiceTyping.App.ViewModels
 
                 if (result.IsValid)
                 {
+                    _settings.SelectedLanguageCode = "bn";
                     _settings.SelectedModelId = modelVm.Id;
-                    if (!modelVm.ManifestEntry.SupportedLanguageCodes.Exists(c =>
-                            string.Equals(c, _settings.SelectedLanguageCode, StringComparison.OrdinalIgnoreCase)) &&
-                        modelVm.ManifestEntry.SupportedLanguageCodes.Count > 0)
-                    {
-                        _settings.SelectedLanguageCode = modelVm.ManifestEntry.SupportedLanguageCodes[0];
-                        OnPropertyChanged(nameof(SelectedLanguageCode));
-                        OnPropertyChanged(nameof(SelectedLanguageDisplay));
-                        OnPropertyChanged(nameof(IsBengaliSelected));
-                    }
                     _settingsService.Save(_settings);
 
-                    LanguageManagerMessage = modelVm.ManifestEntry.IsSharedMultilingual
-                        ? $"{modelVm.FileName} downloaded and verified! All 4 languages (বাংলা, العربية, English, اردو) are now ready offline."
-                        : $"{modelVm.FileName} downloaded and verified! Dedicated Bangla Pro model is active and ready offline.";
+                    LanguageManagerMessage = $"{modelVm.FileName} ডাউনলোড ও যাচাই সম্পন্ন হয়েছে! এখন অফলাইনে বাংলা ভয়েস টাইপিং প্রস্তুত।";
                 }
                 else
                 {

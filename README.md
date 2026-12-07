@@ -1,8 +1,8 @@
 # Universal Voice Typing
 
-**Speak • Type • Everywhere** — Offline Multilingual Voice Typing for Windows (Windows 7 SP1, Windows 8, Windows 8.1, Windows 10, Windows 11).
+**Bangla Offline Voice Typing • Speak • Type** — Dedicated Offline Bangla (বাংলা) Voice Typing for Windows (Windows 7 SP1, Windows 8, Windows 8.1, Windows 10, Windows 11).
 
-- **Supported Languages:** বাংলা (Bengali), العربية (Arabic), English, اردو (Urdu)
+- **Supported Language:** বাংলা (Bangla / `bn` — Unicode & Bijoy `SutonnyMJ`, Post-Speech Recognition)
 - **Developer:** মাওলানা মাহমুদুল হাসান আরমান (Maulana Mahmudul Hasan Arman)
 - **License:** MIT (`UniversalVoiceTyping/LICENSE`)
 

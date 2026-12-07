@@ -128,30 +128,20 @@ namespace UniversalVoiceTyping.App.FloatingWidget
 
             if (styleChanged)
             {
-                LanguageBadgeText.Text = languageCode switch
-                {
-                    "bn" => "বাংলা (bn)",
-                    "ar" => "العربية (ar)",
-                    "ur" => "اردو (ur)",
-                    _ => "English (en)"
-                };
+                LanguageBadgeText.Text = "বাংলা";
 
-                bool isBengali = string.Equals(languageCode, "bn", StringComparison.OrdinalIgnoreCase);
-                FormatToggleBtn.Visibility = isBengali ? Visibility.Visible : Visibility.Collapsed;
-                if (isBengali)
-                {
-                    FormatBadgeBorder.Background = new SolidColorBrush(isBijoyMode ? Color.FromRgb(236, 253, 245) : Colors.White);
-                    FormatBadgeBorder.BorderBrush = new SolidColorBrush(isBijoyMode ? Color.FromRgb(16, 185, 129) : Color.FromRgb(191, 215, 251));
-                    FormatBadgeText.Text = isBijoyMode ? "Bijoy" : "Unicode";
-                    FormatBadgeText.Foreground = new SolidColorBrush(isBijoyMode ? Color.FromRgb(4, 120, 87) : Color.FromRgb(15, 84, 189));
-                }
+                FormatToggleBtn.Visibility = Visibility.Visible;
+                FormatBadgeBorder.Background = new SolidColorBrush(isBijoyMode ? Color.FromRgb(236, 253, 245) : Colors.White);
+                FormatBadgeBorder.BorderBrush = new SolidColorBrush(isBijoyMode ? Color.FromRgb(16, 185, 129) : Color.FromRgb(191, 215, 251));
+                FormatBadgeText.Text = isBijoyMode ? "Bijoy" : "Unicode";
+                FormatBadgeText.Foreground = new SolidColorBrush(isBijoyMode ? Color.FromRgb(4, 120, 87) : Color.FromRgb(15, 84, 189));
             }
 
             switch (state)
             {
                 case DictationState.Listening:
-                    TitleLine.Text = "Listening Live...";
-                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Speak now • Auto-stops in 3s" : shortHint;
+                    TitleLine.Text = "বাংলা শুনছি...";
+                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "কথা শেষে চাপুন বা থামুন" : shortHint;
                     if (styleChanged)
                     {
                         ApplyMicVisualStyle(
@@ -173,8 +163,8 @@ namespace UniversalVoiceTyping.App.FloatingWidget
                 case DictationState.Processing:
                     _waveTimer.Stop();
                     _latestBoostedLevel = 0f;
-                    TitleLine.Text = "Recognizing...";
-                    SubtitleLine.Text = "Offline processing";
+                    TitleLine.Text = "বাংলা লিখছে...";
+                    SubtitleLine.Text = "অফলাইন প্রসেসিং";
                     if (styleChanged)
                     {
                         ApplyMicVisualStyle(
@@ -192,8 +182,8 @@ namespace UniversalVoiceTyping.App.FloatingWidget
                 case DictationState.ModelNotReady:
                     _waveTimer.Stop();
                     _latestBoostedLevel = 0f;
-                    TitleLine.Text = "Model Needed";
-                    SubtitleLine.Text = "Tap mic to download";
+                    TitleLine.Text = "মডেল প্রয়োজন";
+                    SubtitleLine.Text = "ডাউনলোড করতে চাপুন";
                     if (styleChanged)
                     {
                         ApplyMicVisualStyle(
@@ -211,8 +201,8 @@ namespace UniversalVoiceTyping.App.FloatingWidget
                 case DictationState.Error:
                     _waveTimer.Stop();
                     _latestBoostedLevel = 0f;
-                    TitleLine.Text = "Tap Mic to Retry";
-                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "Click here for details" : shortHint;
+                    TitleLine.Text = "আবার চেষ্টা করুন";
+                    SubtitleLine.Text = string.IsNullOrEmpty(shortHint) ? "বিস্তারিত দেখতে চাপুন" : shortHint;
                     if (styleChanged)
                     {
                         ApplyMicVisualStyle(
@@ -230,8 +220,8 @@ namespace UniversalVoiceTyping.App.FloatingWidget
                 default:
                     _waveTimer.Stop();
                     _latestBoostedLevel = 0f;
-                    TitleLine.Text = "Tap Mic Once";
-                    SubtitleLine.Text = "Speak live • Auto-stops";
+                    TitleLine.Text = "বলতে চাপুন";
+                    SubtitleLine.Text = "কথা শেষে বাংলা লেখা উঠবে";
                     if (styleChanged)
                     {
                         ApplyMicVisualStyle(
