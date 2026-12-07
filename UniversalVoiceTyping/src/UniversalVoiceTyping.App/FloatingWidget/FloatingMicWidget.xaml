@@ -31,7 +31,7 @@
                         CornerRadius="6"
                         Padding="6,2">
                     <TextBlock x:Name="LanguageBadgeText"
-                               Text="বাংলা (bn)"
+                               Text="বাংলা"
                                FontSize="10"
                                FontWeight="SemiBold"
                                Foreground="#0F4FA8"/>
@@ -95,7 +95,7 @@
                     Cursor="Hand"
                     BorderThickness="0"
                     Background="Transparent"
-                    ToolTip="Tap once to start live voice typing (turns green &amp; waves while listening)">
+                    ToolTip="মাইকে একবার চাপুন → বাংলা বলুন → শেষ হলে আবার চাপুন (বা ৩ সেকেন্ড থামুন)">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Grid x:Name="WidgetHoverGrid" RenderTransformOrigin="0.5,0.5">
@@ -207,13 +207,13 @@
                     MouseLeftButtonUp="StatusPill_MouseLeftButtonUp">
                 <StackPanel>
                     <TextBlock x:Name="TitleLine"
-                               Text="Tap Mic Once"
+                               Text="বলতে চাপুন"
                                FontSize="11.5"
                                FontWeight="SemiBold"
                                Foreground="#13294B"
                                HorizontalAlignment="Center"/>
                     <TextBlock x:Name="SubtitleLine"
-                               Text="Speak live • Auto-stops"
+                               Text="কথা শেষে বাংলা বসবে"
                                FontSize="10"
                                Foreground="#4F6B8E"
                                HorizontalAlignment="Center"

@@ -94,7 +94,7 @@
                                    FontSize="18"
                                    FontWeight="Bold"
                                    Foreground="#0C2244"/>
-                        <TextBlock Text="Speak • Type • Everywhere"
+                        <TextBlock Text="Bangla Offline Voice Typing • Speak • Type"
                                    FontSize="11.5"
                                    FontWeight="Medium"
                                    Foreground="#2557A7"/>
@@ -164,7 +164,7 @@
                                      Command="{Binding NavigateCommand}" CommandParameter="LanguageManager">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="🌐" Margin="0,0,10,0"/>
-                                <TextBlock Text="Language Manager"/>
+                                <TextBlock Text="Bangla Models"/>
                             </StackPanel>
                         </RadioButton>
 

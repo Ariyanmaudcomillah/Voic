@@ -43,11 +43,11 @@
                 </StackPanel>
             </Border>
 
-            <!-- Text Insertion, Bijoy & Live Recognition Preferences -->
+            <!-- Text Insertion, Bijoy & Post-Speech Recognition Preferences -->
             <Border Style="{StaticResource SurfaceCardStyle}" Padding="16" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Live Voice Typing, Bijoy &amp; Recognition" FontSize="14.5" FontWeight="Bold" Foreground="#0F2547" Margin="0,0,0,10"/>
-                    <CheckBox Content="Live continuous voice typing (tap once to speak, auto-types phrases &amp; auto-stops on silence)"
+                    <TextBlock Text="Bangla Recognition, Bijoy &amp; Text Insertion" FontSize="14.5" FontWeight="Bold" Foreground="#0F2547" Margin="0,0,0,10"/>
+                    <CheckBox Content="Live chunk typing while speaking (OFF recommended — transcribes complete Bangla sentence cleanly after you finish speaking)"
                               IsChecked="{Binding AutoLiveDictation}" Margin="0,0,0,10" FontSize="12.5" Foreground="#13294B"/>
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>

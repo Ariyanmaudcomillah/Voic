@@ -6,7 +6,7 @@
             <!-- Page Header -->
             <DockPanel Margin="0,0,0,12">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="মডেল ডাউনলোড (Language Manager)"
+                    <Button Content="মডেল ডাউনলোড (Bangla Models)"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Padding="12,7"
                             FontSize="12"
@@ -21,11 +21,11 @@
                             CommandParameter="Home"/>
                 </StackPanel>
                 <StackPanel>
-                    <TextBlock Text="ব্যবহার নির্দেশিকা ও মডেল গাইড (User Guide)"
+                    <TextBlock Text="ব্যবহার নির্দেশিকা ও বাংলা মডেল গাইড"
                                FontSize="20"
                                FontWeight="Bold"
                                Foreground="#0F2547"/>
-                    <TextBlock Text="অফলাইনে বাংলা, আরবি, ইংরেজি ও উর্দু ভয়েস টাইপিং ব্যবহার করার সম্পূর্ণ সহজ নিয়ম।"
+                    <TextBlock Text="শুধুমাত্র বাংলা ভাষায় অফলাইন ও নির্ভুল ভয়েস টাইপিং (কথা শেষে পুরো লেখা বসবে)।"
                                FontSize="12.5"
                                Foreground="#4E688D"
                                Margin="0,4,0,0"/>
@@ -43,24 +43,24 @@
 
                     <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="ধাপ ১ — অফলাইন মডেল ডাউনলোড করুন (একবারই যথেষ্ট)" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
-                            <TextBlock Text="বাম দিকের মেনু থেকে Language Manager-এ যান এবং যেকোনো একটি মডেল ডাউনলোড করুন। একটি মডেল ডাউনলোড করলেই বাংলা, আরবি, ইংরেজি ও উর্দু—চারটি ভাষাই একসাথে অফলাইনে কাজ করবে। ডাউনলোড শেষ হলে আর ইন্টারনেট লাগবে না।"
+                            <TextBlock Text="ধাপ ১ — বাংলা অফলাইন মডেল ডাউনলোড করুন (একবারই যথেষ্ট)" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
+                            <TextBlock Text="বাম দিকের মেনু থেকে Bangla Models-এ যান এবং Bangla Pro Q4 ★ (প্রস্তাবিত) অথবা Medium Q5 ডাউনলোড করুন। একবার ডাউনলোড হয়ে গেলে আর ইন্টারনেট লাগবে না।"
                                        FontSize="12" Foreground="#264066" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="18"/>
                         </StackPanel>
                     </Border>
 
                     <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock Text="ধাপ ২ — ভাষা এবং বাংলা Unicode / Bijoy বেছে নিন" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
-                            <TextBlock Text="Home পেজ বা সিস্টেম ট্রে আইকন থেকে আপনার ভাষা সিলেক্ট করুন। বাংলা সিলেক্ট করলে উপরে 'Unicode' এবং 'Bijoy (SutonnyMJ)' দুটি বাটন পাবেন—MS Word বা ফটোশপে বিজয় ফন্টে লিখতে চাইলে 'Bijoy' বাছুন, আর ব্রাউজার/ফেসবুকের জন্য 'Unicode' রাখুন।"
+                            <TextBlock Text="ধাপ ২ — Unicode বা Bijoy (SutonnyMJ) বেছে নিন" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
+                            <TextBlock Text="Home পেজ, ফ্লোটিং উইজেট বা ট্রে আইকন থেকে 'Unicode' অথবা 'Bijoy (SutonnyMJ)' সিলেক্ট করুন। MS Word বা ফটোশপে বিজয় ফন্টে লিখতে 'Bijoy' এবং ব্রাউজার/মেসেজের জন্য 'Unicode' রাখুন।"
                                        FontSize="12" Foreground="#264066" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="18"/>
                         </StackPanel>
                     </Border>
 
                     <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="10" Padding="12,10">
                         <StackPanel>
-                            <TextBlock Text="ধাপ ৩ — একবার মাইক্রোফোন চাপুন, কথা বলুন (৩ সেকেন্ডে অটো-স্টপ)" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
-                            <TextBlock Text="মাইক্রোফোন আইকনে একবার ক্লিক করুন (অথবা কীবোর্ডে Ctrl + Shift + V চাপুন)। আইকনটি সবুজ হয়ে তরঙ্গ দেখাবে। কথা শুরু করলেই সাথে সাথে লাইভ লেখা উঠবে। কথা শুরু না করলে বা কথা শেষে ৩ সেকেন্ড চুপ থাকলে মাইক্রোফোন নিজে থেকেই বন্ধ হয়ে যাবে। অন্য অ্যাপ (Word/Notepad/Browser) খোলা থাকলে সরাসরি সেখানে লেখা উঠবে, অথবা অ্যাপের নিচের Quick Live Pad-এ উঠবে।"
+                            <TextBlock Text="ধাপ ৩ — কথা বলুন, কথা শেষে পুরো বাংলা লেখা উঠবে" FontSize="13" FontWeight="Bold" Foreground="#0F54BD"/>
+                            <TextBlock Text="মাইক্রোফোনে একবার ক্লিক করুন (বা Ctrl + Shift + V চাপুন)। আইকন সবুজ হয়ে তরঙ্গ দেখাবে—এখন স্পষ্টভাবে পুরো কথা বলুন। কথা শেষ হলে আবার মাইকে চাপুন অথবা ৩ সেকেন্ড চুপ থাকুন; পুরো কথাটি একসাথে বাংলায় হয়ে Word/Notepad-এ বসবে এবং Quick Bangla Pad-এও সেভ থাকবে।"
                                        FontSize="12" Foreground="#264066" TextWrapping="Wrap" Margin="0,3,0,0" LineHeight="18"/>
                         </StackPanel>
                     </Border>
@@ -70,7 +70,7 @@
             <!-- Model Guide Card -->
             <Border Style="{StaticResource SurfaceCardStyle}" Padding="16" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="২. কোন মডেল কী কাজে লাগে? (Model Selection Guide)"
+                    <TextBlock Text="২. কোন বাংলা মডেলটি বেছে নেবেন?"
                                FontSize="15"
                                FontWeight="Bold"
                                Foreground="#0F2547"
@@ -85,16 +85,16 @@
 
                         <Border Grid.Column="0" Background="#ECFDF5" BorderBrush="#86EFAC" BorderThickness="1.2" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="★ Bangla Pro Q4 (~424 MB) — শুধু বাংলার জন্য সেরা" FontSize="13" FontWeight="Bold" Foreground="#065F46"/>
-                                <TextBlock Text="বাংলায় বিশেষভাবে ট্রেইন করা মডেল (Fine-Tuned)। নিখুঁত বাংলা বর্ণ, যুক্তবর্ণ ও বিজয় টাইপিংয়ের জন্য এটিই প্রথম পছন্দ। (শুধু বাংলায় কাজ করে)"
+                                <TextBlock Text="★ Bangla Pro Q4 (~424 MB) — প্রস্তাবিত ডিফল্ট" FontSize="13" FontWeight="Bold" Foreground="#065F46"/>
+                                <TextBlock Text="শুধু বাংলায় বিশেষভাবে ট্রেইন করা (Fine-Tuned) অফলাইন মডেল। নিখুঁত বাংলা বানান, যুক্তবর্ণ ও বিজয় টাইপিংয়ের জন্য এটিই প্রথম পছন্দ।"
                                            FontSize="11.8" Foreground="#14532D" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="2" Background="#EDF4FF" BorderBrush="#93C5FD" BorderThickness="1.2" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="★ Medium Q5 (~514 MB) / Large Turbo (~547 MB) — ৪ ভাষার সেরা" FontSize="13" FontWeight="Bold" Foreground="#1E3A8A"/>
-                                <TextBlock Text="একটি মডেলেই বাংলা, আরবি, ইংরেজি ও উর্দু—চারটি ভাষাতেই ভালো মানের অফলাইন টাইপিংয়ের জন্য সুপারিশকৃত (৪+ GB RAM পিসিতে সেরা)।"
+                                <TextBlock Text="Medium Q5 (~514 MB) — স্ট্যান্ডার্ড বাংলা মডেল" FontSize="13" FontWeight="Bold" Foreground="#1E3A8A"/>
+                                <TextBlock Text="খুব ভালো মানের অফলাইন বাংলা স্বীকৃতি। ৪+ GB RAM যুক্ত পিসিতে দ্রুত ও স্থিরভাবে চলে।"
                                            FontSize="11.8" Foreground="#1E3A5F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
@@ -109,26 +109,26 @@
 
                         <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="Small (~465 MB) — সাধারণ ৪ ভাষার ভারসাম্য" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
-                                <TextBlock Text="ইংরেজি, আরবি ও উর্দুর জন্য দ্রুত ও ভালো। তবে বাংলার জন্য Bangla Pro Q4 বা Medium Q5 ব্যবহার করা ভালো।"
+                                <TextBlock Text="Large v3 Turbo Q5 (~547 MB) — সর্বোচ্চ ক্ষমতা" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
+                                <TextBlock Text="লম্বা বাংলা বাক্য ও জটিল শব্দের জন্য শক্তিশালী মডেল (৬+ GB RAM ও দ্রুত CPU হলে সেরা)।"
                                            FontSize="11.8" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="2" Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                        <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="Tiny (~74 MB) ও Base (~141 MB) — বাংলায় ব্যবহার করবেন না" FontSize="13" FontWeight="Bold" Foreground="#92400E"/>
-                                <TextBlock Text="এই দুটি ছোট মডেলে শুধু ইংরেজি ও হালকা আরবি ঠিকমতো ওঠে। বাংলায় কথা বললে এগুলোতে ভুল চিহ্ন বা অক্ষর আসে—বাংলার জন্য এগুলো এড়িয়ে চলুন।"
-                                           FontSize="11.8" Foreground="#78350F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
+                                <TextBlock Text="Small (~465 MB) — হালকা বাংলা ব্যাকআপ" FontSize="13" FontWeight="Bold" Foreground="#0F2547"/>
+                                <TextBlock Text="তুলনামূলক কম র‍্যাম বা পুরোনো পিসিতে ব্যবহারের জন্য বাংলা ব্যাকআপ মডেল।"
+                                           FontSize="11.8" Foreground="#334155" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
                     </Grid>
 
-                    <!-- Honest explanation: Google Voice vs Offline Whisper -->
+                    <!-- Post-speech explanation -->
                     <Border Background="#EDF4FF" BorderBrush="#C8DDFB" BorderThickness="1" CornerRadius="10" Padding="12,10">
                         <StackPanel>
-                            <TextBlock Text="গুগল কিবোর্ড (Gboard) বনাম অফলাইন ডেস্কটপ অ্যাপ — পার্থক্য কী?" FontSize="12.5" FontWeight="Bold" Foreground="#0F3D8A"/>
-                            <TextBlock Text="গুগল কিবোর্ড ইন্টারনেট দিয়ে গুগলের বিশাল ক্লাউড সার্ভার (USM/Conformer) ব্যবহার করে। আমাদের অ্যাপ ১০০% অফলাইনে আপনার পিসিতে চলে (কোনো ভয়েস বাইরে পাঠায় না)। তাই অফলাইনে পরিষ্কার বাংলা পেতে Tiny/Base বাদ দিয়ে অবশ্যই Bangla Pro Q4 বা Medium Q5 মডেল ডাউনলোড করুন।"
+                            <TextBlock Text="কথা শেষ হওয়ার পর লেখা বসলে সুবিধা কী?" FontSize="12.5" FontWeight="Bold" Foreground="#0F3D8A"/>
+                            <TextBlock Text="কথার মাঝখানে বারবার ভাগ না করে পুরো বাক্যটি একসাথে প্রসেস করলে বাংলা শব্দ ও যুক্তবর্ণ ভেঙে যায় না, অতিরিক্ত আজেবাজে চিহ্ন ওঠে না এবং পেস্ট করার সাথে সাথেই পরিষ্কার বাংলা লেখা পাওয়া যায়।"
                                        FontSize="11.8" Foreground="#1E3A5F" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                         </StackPanel>
                     </Border>

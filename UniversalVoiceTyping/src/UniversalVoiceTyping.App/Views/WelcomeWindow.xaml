@@ -97,28 +97,27 @@
                                TextWrapping="Wrap"
                                Margin="0,0,0,10"/>
 
-                    <TextBlock Text="📖 ব্যবহার নির্দেশিকা (কীভাবে শুরু করবেন)"
+                    <TextBlock Text="📖 ব্যবহার নির্দেশিকা (শুধুমাত্র বাংলা ভয়েস টাইপিং)"
                                FontSize="14"
                                FontWeight="Bold"
                                Foreground="#0F2547"
                                Margin="0,0,0,6"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#2A4264" LineHeight="19" Margin="0,0,0,10">
-                        ১. মডেল ডাউনলোড: প্রথমবার ব্যবহারের আগে বাম মেনুর Language Manager থেকে একটি মডেল ডাউনলোড করুন (একটি মডেল নামালেই বাংলা, আরবি, ইংরেজি ও উর্দু সব অফলাইনে চলবে)।
-                        &#x0a;২. ভাষা ও বিজয় মোড: Home পেজ থেকে ভাষা বেছে নিন। বাংলায় Unicode অথবা Bijoy (SutonnyMJ) সিলেক্ট করা যায়।
-                        &#x0a;৩. লাইভ ভয়েস টাইপিং: মাইক্রোফোনে একবার চাপুন (বা Ctrl + Shift + V)। সবুজ হলে কথা বলুন—সাথে সাথে লাইভ লেখা উঠবে, এবং ৩ সেকেন্ড চুপ থাকলে অটো বন্ধ হবে।
+                        ১. বাংলা মডেল ডাউনলোড: প্রথমবার ব্যবহারের আগে বাম মেনুর Bangla Models থেকে Bangla Pro Q4 ★ (বা Medium Q5) ডাউনলোড করুন। এরপর আর ইন্টারনেট লাগবে না।
+                        &#x0a;২. Unicode / Bijoy: Home পেজ থেকে সাধারণ বাংলা (Unicode) অথবা SutonnyMJ-এর জন্য Bijoy সিলেক্ট করুন।
+                        &#x0a;৩. কথা শেষে পুরো বাংলা লেখা: মাইকে একবার চাপুন (বা Ctrl + Shift + V)। সবুজ হলে পুরো কথা বলুন। কথা শেষে আবার মাইকে চাপুন (বা ৩ সেকেন্ড চুপ থাকুন)—পুরো বাংলা লেখা সাথে সাথে বসবে এবং নিচের Quick Bangla Pad-এও থাকবে।
                     </TextBlock>
 
-                    <TextBlock Text="🧠 কোন মডেল কী কাজে লাগে?"
+                    <TextBlock Text="🧠 কোন বাংলা মডেল কী কাজে লাগে?"
                                FontSize="14"
                                FontWeight="Bold"
                                Foreground="#0F2547"
                                Margin="0,0,0,6"/>
                     <Border Background="#F4F8FF" BorderBrush="#D6E5FA" BorderThickness="1" CornerRadius="8" Padding="10,8">
                         <TextBlock TextWrapping="Wrap" FontSize="11.8" Foreground="#1E3A5F" LineHeight="19">
-                            • Bangla Pro Q4 (~424 MB) ★ বাংলার জন্য সেরা: শুধু বাংলার জন্য বিশেষভাবে ট্রেইন করা সবচেয়ে নিখুঁত অফলাইন মডেল।
-                            &#x0a;• Medium Q5 (~514 MB) / Large Turbo (~547 MB) ★ ৪ ভাষার সেরা: বাংলা, আরবি, ইংরেজি ও উর্দু একসাথে চালাতে সেরা।
-                            &#x0a;• Small (~465 MB): ৪ ভাষায় দ্রুত ও হালকা কাজের ভারসাম্য।
-                            &#x0a;• Tiny / Base (~74–141 MB): শুধু ইংরেজি/হালকা আরবির জন্য — বাংলায় নির্ভুল অক্ষর আসে না।
+                            • Bangla Pro Q4 (~424 MB) ★ প্রস্তাবিত: শুধু বাংলার জন্য বিশেষভাবে ট্রেইন করা সবচেয়ে নিখুঁত অফলাইন মডেল।
+                            &#x0a;• Medium Q5 (~514 MB) / Large Turbo (~547 MB): বড় বাংলা মডেল (৪+ GB RAM-এ নির্ভুল বাংলা)।
+                            &#x0a;• Small (~465 MB): তুলনামূলক হালকা বাংলা ব্যাকআপ মডেল।
                         </TextBlock>
                     </Border>
                 </StackPanel>
@@ -128,7 +127,7 @@
         <!-- Continue / Download Actions -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
             <Button x:Name="LanguageManagerBtn"
-                    Content="মডেল ডাউনলোড করুন (Language Manager)"
+                    Content="বাংলা মডেল ডাউনলোড করুন"
                     Style="{StaticResource SecondaryButtonStyle}"
                     Margin="0,0,10,0"
                     Click="LanguageManagerBtn_Click"/>
